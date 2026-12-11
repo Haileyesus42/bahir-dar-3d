@@ -165,7 +165,7 @@ function extrude(feature) {
 const groups = new Map();   // height bucket -> array of geometries (for the filter)
 let all = [];
 
-fetch('/data/buildings.geojson')
+fetch('../data/buildings.geojson')
   .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
   .then(gj => {
     const bucketSize = 2;

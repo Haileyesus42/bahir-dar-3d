@@ -6,6 +6,10 @@ This is the **LOD1** stage of a larger plan: every building extruded from its fo
 
 ![Status](https://img.shields.io/badge/status-LOD1%20working-72f4cb) ![Data](https://img.shields.io/badge/data-OpenStreetMap%20ODbL-264653)
 
+**[Live demo →](https://haileyesus42.github.io/bahir-dar-3d/)** · 3,864 buildings, 1.39 km² of footprints
+
+![Bahir Dar LOD1 model](docs/preview.png)
+
 ---
 
 ## Why LOD1 first
