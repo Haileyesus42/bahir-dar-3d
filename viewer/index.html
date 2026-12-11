@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bahir Dar in 3D — LOD1 city model</title>
+<style>
+  :root{--bg:#080d14;--surface:#0e1620;--line:#263746;--text:#ecf4fa;--muted:#9baebf;--accent:#72f4cb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+  #scene{position:fixed;inset:0}
+  .panel{position:fixed;background:rgba(14,22,32,.88);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px)}
+  #hud{top:20px;left:20px;padding:18px 20px;max-width:330px}
+  #hud .eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+  #hud h1{font-size:20px;margin:0 0 4px;letter-spacing:-.02em}
+  #hud p{margin:0 0 14px;color:var(--muted);font-size:12.5px}
+  .stat{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--line);font-size:12.5px}
+  .stat span:first-child{color:var(--muted)}
+  .stat span:last-child{font-family:var(--mono);color:var(--accent)}
+  #controls{bottom:20px;left:20px;padding:14px 18px;display:flex;flex-direction:column;gap:10px;width:290px}
+  #controls label{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:10px;align-items:center}
+  input[type=range]{width:150px;accent-color:#72f4cb}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  button{background:#14232e;border:1px solid #293e4c;color:var(--text);border-radius:7px;padding:7px 11px;font-size:12px;cursor:pointer}
+  button:hover{border-color:var(--accent);color:var(--accent)}
+  #legend{position:fixed;bottom:20px;right:20px;padding:12px 14px;font-size:11.5px;color:var(--muted)}
+  #legend .bar{height:8px;border-radius:4px;margin:8px 0 6px;background:linear-gradient(90deg,#2b6cb0,#38b2ac,#72f4cb,#f6e05e,#f56565)}
+  #legend .ends{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px}
+  #credit{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);font-size:11px;color:#6c7c8c}
+  #credit a{color:#8fa4b8}
+  #loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:5;transition:opacity .4s}
+  #loading.hide{opacity:0;pointer-events:none}
+  #loading div{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.1em}
+  @media(max-width:720px){#hud{left:10px;top:10px;right:10px;max-width:none}#controls{display:none}#legend{display:none}#credit{font-size:10px}}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<div id="loading"><div>BUILDING 3D MODEL…</div></div>
+
+<div id="hud" class="panel">
+  <div class="eyebrow">Bahir Dar · Ethiopia</div>
+  <h1>City model, LOD1</h1>
+  <p>Building footprints from OpenStreetMap, extruded to their mapped or estimated height.</p>
+  <div class="stat"><span>Buildings</span><span id="s-count">—</span></div>
+  <div class="stat"><span>Mapped heights</span><span id="s-mapped">—</span></div>
+  <div class="stat"><span>Footprint area</span><span id="s-area">—</span></div>
+  <div class="stat"><span>Tallest</span><span id="s-tall">—</span></div>
+</div>
+
+<div id="controls" class="panel">
+  <label>Minimum height <input id="minh" type="range" min="0" max="25" value="0" step="1"><b id="minh-v" style="font-family:var(--mono);color:var(--accent)">0 m</b></label>
+  <div class="row">
+    <button id="reset">Reset view</button>
+    <button id="rot">Auto-rotate</button>
+  </div>
+</div>
+
+<div id="legend" class="panel">
+  <div>Height</div>
+  <div class="bar"></div>
+  <div class="ends"><span>0 m</span><span>30 m+</span></div>
+</div>
+
+<div id="credit">Footprints © OpenStreetMap contributors (ODbL) · heights estimated where unmapped</div>
+
+<script type="importmap">
+{ "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const CENTER = [37.3908, 11.5936];         // Bahir Dar city centre
+const M_PER_DEG_LAT = 110540;
+const M_PER_DEG_LON = 111320 * Math.cos(CENTER[1] * Math.PI / 180);
+const DEFAULT_M = 6.4;                      // two floors, when nothing is mapped
+const FLOOR_M = 3.2;
+
+const el = id => document.getElementById(id);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = false;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+el('scene').appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#080d14');
+scene.fog = new THREE.Fog('#080d14', 2600, 9000);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 20000);
+camera.position.set(520, 430, 720);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 30, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxPolarAngle = Math.PI / 2.05;
+controls.minDistance = 80;
+controls.maxDistance = 6000;
+
+scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x111a24, 1.25));
+const sun = new THREE.DirectionalLight(0xfff2dc, 2.4);
+sun.position.set(-900, 1400, 700);
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0x6f9fd8, 0.9);
+fill.position.set(1200, 500, -900);
+scene.add(fill);
+
+// ground + grid
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(14000, 14000),
+  new THREE.MeshStandardMaterial({ color: '#0c1622', roughness: 1, metalness: 0 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.4;
+scene.add(ground);
+
+const grid = new THREE.GridHelper(12000, 60, 0x1d3040, 0x152430);
+grid.position.y = -0.3;
+scene.add(grid);
+
+// local metre projection
+const toXY = (lon, lat) => [ (lon - CENTER[0]) * M_PER_DEG_LON, (lat - CENTER[1]) * M_PER_DEG_LAT ];
+
+function heightOf(props) {
+  if (props.height) return Math.max(2.5, Number(props.height));
+  if (props.levels) return Math.max(2.5, Number(props.levels) * FLOOR_M);
+  if (['garage', 'garages', 'shed', 'hut', 'kiosk', 'roof'].includes(props.building)) return 3;
+  return DEFAULT_M;
+}
+
+const colorFor = h => {
+  const t = Math.min(1, h / 30);
+  const c = new THREE.Color();
+  c.setHSL(0.55 - 0.42 * t, 0.55, 0.42 + 0.18 * t);
+  return c;
+};
+
+function extrude(feature) {
+  const ring = feature.geometry.coordinates[0];
+  if (!ring || ring.length < 4) return null;
+  const pts = ring.map(([lon, lat]) => { const [x, z] = toXY(lon, lat); return new THREE.Vector2(x, -z); });
+  if (pts.length > 3 && pts[0].distanceTo(pts[pts.length - 1]) < 0.01) pts.pop();
+  if (pts.length < 3) return null;
+
+  const shape = new THREE.Shape(pts);
+  const area = Math.abs(shape.getPoints().length ? THREE.ShapeUtils.area(pts) : 0);
+  if (area < 4) return null;                        // skip sub-4 m² slivers
+
+  const h = heightOf(feature.properties);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 1 });
+  geo.rotateX(-Math.PI / 2);                         // extrusion runs along +Z: turn it upward
+  return { geo, h, area };
+}
+
+const groups = new Map();   // height bucket -> array of geometries (for the filter)
+let all = [];
+
+fetch('/data/buildings.geojson')
+  .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+  .then(gj => {
+    const bucketSize = 2;
+    let mapped = 0, areaSum = 0, tallest = 0, kept = 0;
+
+    for (const f of gj.features) {
+      const built = extrude(f);
+      if (!built) continue;
+      kept++;
+      areaSum += built.area;
+      tallest = Math.max(tallest, built.h);
+      if (f.properties.height_source === 'osm') mapped++;
+      const bucket = Math.floor(built.h / bucketSize);
+      if (!groups.has(bucket)) groups.set(bucket, []);
+      groups.get(bucket).push(built.geo);
+    }
+
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.06, flatShading: false });
+
+    for (const [bucket, geos] of groups) {
+      const merged = mergeGeometries(geos);
+      if (!merged) continue;
+      const count = merged.attributes.position.count;
+      const colors = new Float32Array(count * 3);
+      const c = colorFor((bucket + 0.5) * bucketSize);
+      for (let i = 0; i < count; i++) { colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b; }
+      merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      merged.userData = { bucket };
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.userData.bucket = bucket;
+      scene.add(mesh);
+      all.push(mesh);
+    }
+
+    el('s-count').textContent = kept.toLocaleString();
+    el('s-mapped').textContent = `${mapped.toLocaleString()} (${Math.round(mapped / Math.max(1, kept) * 100)}%)`;
+    el('s-area').textContent = `${(areaSum / 1e6).toFixed(2)} km²`;
+    el('s-tall').textContent = `${tallest.toFixed(1)} m`;
+    el('loading').classList.add('hide');
+    fitView();
+  })
+  .catch(err => {
+    el('loading').innerHTML = `<div style="color:#f56565;text-align:center;max-width:520px;line-height:1.7">
+      Could not load <code>data/buildings.geojson</code>.<br>${err.message}<br><br>
+      Run <code>python3 scripts/fetch_osm.py</code>, then serve the folder:
+      <br><code>python3 -m http.server 8000</code></div>`;
+  });
+
+// minimal geometry merge: positions + normals, indexed triangles expanded
+function mergeGeometries(geos) {
+  let total = 0;
+  for (const g of geos) total += g.attributes.position.count;
+  if (!total) return null;
+  const pos = new Float32Array(total * 3);
+  const nrm = new Float32Array(total * 3);
+  let o = 0;
+  for (const g of geos) {
+    const gi = g.index ? g.toNonIndexed() : g;
+    const p = gi.attributes.position.array;
+    const n = gi.attributes.normal ? gi.attributes.normal.array : null;
+    pos.set(p, o * 3);
+    if (n) nrm.set(n, o * 3);
+    o += gi.attributes.position.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  return out;
+}
+
+function fitView() {
+  const box = new THREE.Box3();
+  all.forEach(m => { m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox); });
+  if (box.isEmpty()) return;
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const radius = Math.min(Math.max(size.x, size.z) * 0.6, 2600);
+  controls.target.copy(center);
+  camera.position.set(center.x + radius * 0.42, radius * 1.0, center.z + radius * 1.15);
+  controls.update();
+}
+
+el('minh').addEventListener('input', e => {
+  const min = Number(e.target.value);
+  el('minh-v').textContent = `${min} m`;
+  all.forEach(m => { m.visible = (m.userData.bucket + 1) * 2 >= min; });
+});
+
+el('reset').onclick = fitView;
+el('rot').onclick = () => { controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = 0.55; };
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
