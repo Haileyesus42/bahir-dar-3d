@@ -150,7 +150,7 @@ The 2026-12-11 capture used here: Sentinel-2C, 10 m, cloud 5.5%, off-nadir 3.0°
    | Metric | Value |
    |---|---|
    | Buildings measured | 11,386 |
-   | Median distance to green | **30.6 m** |
+   | Median distance to green | **28.8 m** |
    | 90th percentile | 74.3 m |
    | Within 100 m of vegetation | **95.1%** |
    | Within 200 m | 99.0% |
