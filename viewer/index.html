@@ -107,8 +107,21 @@ renderer.toneMappingExposure = 1.15;
 el('scene').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#080d14');
-scene.fog = new THREE.Fog('#080d14', 2600, 9000);
+{
+  const c = document.createElement('canvas');
+  c.width = 2; c.height = 256;
+  const g = c.getContext('2d').createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, '#050a12');
+  g.addColorStop(0.55, '#0a1420');
+  g.addColorStop(0.78, '#16283a');
+  g.addColorStop(1.0, '#25404f');
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 2, 256);
+  const sky = new THREE.CanvasTexture(c);
+  sky.colorSpace = THREE.SRGBColorSpace;
+  scene.background = sky;
+}
+scene.fog = new THREE.Fog('#16283a', 3200, 11000);
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 20000);
 camera.position.set(520, 430, 720);
@@ -232,7 +245,7 @@ function buildTerrain() {
       const k = (j * W + i) * 3;
       pos[k] = x; pos[k+1] = h; pos[k+2] = -z;
       const t = Math.min(1, (TERRAIN.heights[j * W + i] - TERRAIN.min) / Math.max(1, TERRAIN.max - TERRAIN.min));
-      col[k] = 0.030 + 0.045 * t; col[k+1] = 0.045 + 0.075 * t; col[k+2] = 0.055 + 0.045 * t;
+      col[k] = 0.085 + 0.075 * t; col[k+1] = 0.105 + 0.110 * t; col[k+2] = 0.095 + 0.070 * t;
     }
   }
   for (let j = 0; j < H - 1; j++) {
@@ -287,16 +300,22 @@ let IMAGERY = null;
 Promise.all([
   fetch('../data/terrain.json').then(r => r.ok ? r.json() : null).catch(() => null),
   fetch('../data/imagery/imagery.json').then(r => r.ok ? r.json() : null).catch(() => null),
-]).then(([terrain, imagery]) => {
-  IMAGERY = imagery;
-  if (imagery) {
+  fetch('../data/basemap.json').then(r => r.ok ? r.json() : null).catch(() => null),
+]).then(([terrain, imagery, basemap]) => {
+  IMAGERY = imagery || basemap || null;
+  if (imagery || basemap) {
     const loader = new THREE.TextureLoader();
-    texture = loader.load('../data/imagery/bahir-dar-2026-12-11.jpg');
+    if (imagery) {
+      texture = loader.load('../data/imagery/bahir-dar-2026-12-11.jpg');
+      ndviTexture = loader.load('../data/imagery/ndvi.png');
+      if (ndviTexture) ndviTexture.colorSpace = THREE.SRGBColorSpace;
+      el('s-capture').textContent = imagery.datetime.slice(0, 10);
+    } else {
+      texture = loader.load('../data/basemap.jpg');
+      el('s-capture').textContent = 'OSM basemap';
+    }
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 8;
-    ndviTexture = loader.load('../data/imagery/ndvi.png');
-    ndviTexture.colorSpace = THREE.SRGBColorSpace;
-    el('s-capture').textContent = imagery.datetime.slice(0, 10);
   }
   if (terrain) {
     TERRAIN = terrain;
