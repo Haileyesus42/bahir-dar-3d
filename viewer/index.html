@@ -42,7 +42,7 @@
 <div id="hud" class="panel">
   <div class="eyebrow">Bahir Dar · Ethiopia</div>
   <h1>City model, LOD1</h1>
-  <p>Building footprints from OpenStreetMap, extruded to their mapped or estimated height.</p>
+  <p>Footprints from OpenStreetMap and Microsoft, extruded to mapped or estimated heights, on Copernicus terrain.</p>
   <div class="stat"><span>Buildings</span><span id="s-count">—</span></div>
   <div class="stat"><span>Mapped heights</span><span id="s-mapped">—</span></div>
   <div class="stat"><span>Footprint area</span><span id="s-area">—</span></div>
@@ -64,7 +64,7 @@
   <div class="ends"><span>0 m</span><span>30 m+</span></div>
 </div>
 
-<div id="credit">Footprints © OpenStreetMap contributors (ODbL) · heights estimated where unmapped</div>
+<div id="credit">Footprints © OpenStreetMap (ODbL) + Microsoft (CDLA-Permissive-2.0) · terrain: Copernicus DEM / SRTM</div>
 
 <script type="importmap">
 { "imports": {
@@ -202,7 +202,7 @@ function buildTerrain() {
       const k = (j * W + i) * 3;
       pos[k] = x; pos[k+1] = h; pos[k+2] = -z;
       const t = Math.min(1, (TERRAIN.heights[j * W + i] - TERRAIN.min) / Math.max(1, TERRAIN.max - TERRAIN.min));
-      col[k] = 0.055 + 0.06 * t; col[k+1] = 0.075 + 0.10 * t; col[k+2] = 0.09 + 0.06 * t;
+      col[k] = 0.030 + 0.045 * t; col[k+1] = 0.045 + 0.075 * t; col[k+2] = 0.055 + 0.045 * t;
     }
   }
   for (let j = 0; j < H - 1; j++) {
@@ -314,9 +314,9 @@ function fitView() {
   if (box.isEmpty()) return;
   const size = box.getSize(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
-  const radius = Math.min(Math.max(size.x, size.z) * 0.6, 2600);
+  const radius = Math.min(Math.max(size.x, size.z) * 0.42, 1900);
   controls.target.copy(center);
-  camera.position.set(center.x + radius * 0.42, radius * 1.0, center.z + radius * 1.15);
+  camera.position.set(center.x + radius * 0.30, radius * 0.72, center.z + radius * 0.95);
   controls.update();
 }
 
