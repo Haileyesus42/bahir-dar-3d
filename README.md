@@ -6,7 +6,7 @@ This is the **LOD1** stage of a larger plan: every building extruded from its fo
 
 ![Status](https://img.shields.io/badge/status-LOD1%20working-72f4cb) ![Data](https://img.shields.io/badge/data-OpenStreetMap%20ODbL-264653)
 
-**[Live demo →](https://haileyesus42.github.io/bahir-dar-3d/)** · 11,410 buildings, 2.32 km² of footprints, on real terrain · **[3D Tiles view →](https://haileyesus42.github.io/bahir-dar-3d/viewer/cesium.html)**
+**[Live demo →](https://haileyesus42.github.io/bahir-dar-3d/)** · 11,410 buildings, 2.32 km² of footprints, on real terrain · **[3D Tiles loader →](https://haileyesus42.github.io/bahir-dar-3d/viewer/tiles.html)**
 
 ![Bahir Dar LOD1 model](docs/preview.png)
 
@@ -39,7 +39,7 @@ OSM API (tiled, 50k-node limit)      Microsoft GlobalMLBuildingFootprints
                                               ▼
                                   data/tiles/ (tileset.json + city.glb)
                                               ▼
-                                  viewer/cesium.html    CesiumJS
+                                  viewer/tiles.html     independent tileset loader
 ```
 
 - Footprints are projected to local metres (equirectangular around the city centre) so the scene is metric, not "degrees".
@@ -61,8 +61,9 @@ python3 scripts/export_3dtiles.py   # → data/tiles/tileset.json + 133 tile GLB
 python3 -m http.server 8000
 # Three.js  http://localhost:8000/viewer/
 # Tiles      http://localhost:8000/viewer/tiles.html   (independent 3D Tiles loader)
-# Cesium     http://localhost:8000/viewer/cesium.html  (experimental)
 ```
+
+Python dependencies: `pip install -r requirements.txt` (Pillow, NumPy, tifffile; `imagecodecs` only for the LZW-compressed multispectral COG). The scripts also look in `../.pylibs` if you install there.
 
 Shadow heights are a separate, capture-dependent step:
 
@@ -86,7 +87,7 @@ Drag to orbit, scroll to zoom, right-drag to pan. The slider hides every buildin
 | Heights | Estimated (6.4 m default) except 12 mapped in OSM; the HUD reports the split |
 | Coverage | 11,410 buildings, 2.32 km² of footprints, 8 km × 8 km bbox |
 | 3D Tiles | 133 tiles (4×4 km grid cells), 184,743 triangles, 13.4 MB total |
-| Cesium view | Tileset loads and the camera positions correctly, but the headless render never composited the geometry — **not visually confirmed**. Use `viewer/tiles.html` for the verified path. |
+| 3D Tiles check | `viewer/tiles.html` loads the tileset and reports 133 tiles / 184,743 triangles. The Cesium page was removed — it loaded the tileset but never rendered it, and an unverified page in a portfolio is worse than none. |
 
 These are deliberate. Each has a known fix in the roadmap.
 

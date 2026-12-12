@@ -19,6 +19,10 @@ import json
 import sys
 from pathlib import Path
 
+from pathlib import Path as _P
+import sys as _sys
+_sys.path.insert(0, str(_P(__file__).resolve().parent.parent.parent / ".pylibs"))
+
 import numpy as np
 import tifffile
 from PIL import Image
