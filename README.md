@@ -143,6 +143,20 @@ The 2026-12-11 capture used here: Sentinel-2C, 10 m, cloud 5.5%, off-nadir 3.0°
 
    The map resolves Lake Tana's shoreline, the river corridor through the city, and the vegetated fringe. Requires `imagecodecs` for the LZW-compressed COG. `scripts/greenness.py` is the no-dependency fallback (Excess Green proxy, 38.7% "vegetated" — it cannot separate water, which is why the NDVI figure differs).
 
+   With the capture loaded locally, the viewer gains a **layer switch**: Satellite → NDVI → Terrain (`viewer/?layer=ndvi`). The buttons hide themselves when the imagery is absent, which is what the public demo does.
+
+3. **Green access per building.** `scripts/green_access.py` measures the exact Euclidean distance from each footprint centroid to the nearest vegetated pixel:
+
+   | Metric | Value |
+   |---|---|
+   | Buildings measured | 11,386 |
+   | Median distance to green | **30.6 m** |
+   | 90th percentile | 74.3 m |
+   | Within 100 m of vegetation | **95.1%** |
+   | Within 200 m | 99.0% |
+
+   The map puts a dot on every building, coloured by that distance — the western industrial edge and the denser central blocks stand out as the least green.
+
 3. **10 m cannot measure 6 m buildings.** At a 51° sun a 6 m building casts an 8 m shadow — under one pixel. Shadow heights at this GSD only work for structures above ~25 m (a 20 m shadow is 2 px). For the full city, the sub-metre capture in `docs/imagery-order.md` remains the requirement.
 
 ## Data and licensing

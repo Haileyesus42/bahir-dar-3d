@@ -74,6 +74,7 @@ def main(src: str) -> int:
     }
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "ndvi.json").write_text(json.dumps(stats, indent=1))
+    np.save(OUT / "ndvi_mask.npy", veg)          # local only: licensed source
 
     # discrete classes read better than a continuous ramp
     rgb = np.zeros((*ndvi.shape, 3), dtype=np.uint8)
