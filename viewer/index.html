@@ -172,7 +172,7 @@ const AREA_CLASSES = [
 const classOf = area => Math.max(0, AREA_CLASSES.findIndex(c => area <= c.max));
 const colorFor = idx => new THREE.Color(AREA_CLASSES[idx].color);
 
-function extrude(feature) {
+function extrude(feature, k = 1) {
   const ring = feature.geometry.coordinates[0];
   if (!ring || ring.length < 4) return null;
   const pts = ring.map(([lon, lat]) => { const [x, z] = toXY(lon, lat); return new THREE.Vector2(x, z); });
@@ -185,7 +185,7 @@ function extrude(feature) {
 
   const areaM2 = Math.abs(THREE.ShapeUtils.area(pts));
   feature.properties.area = areaM2;
-  const h = heightOf(feature.properties);
+  const h = heightOf(feature.properties) * k;
   let cx = 0, cz = 0;
   for (const p of pts) { cx += p.x; cz += p.y; }
   cx /= pts.length; cz /= pts.length;
@@ -274,9 +274,12 @@ function buildTerrain() {
 
 const cityGroup = new THREE.Group();
 scene.add(cityGroup);
-let exaggeration = 2.0;
+let exaggeration = 3.0;
 
-const groups = new Map();   // height bucket -> array of geometries (for the filter)
+let FEATURES = [];
+let CITY_STATS = null;
+
+const groups = new Map();   // area class -> geometries
 let all = [];
 
 let IMAGERY = null;
@@ -306,44 +309,8 @@ Promise.all([
 })
   .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
   .then(gj => {
-    const bucketSize = 2;
-    let mapped = 0, areaSum = 0, tallest = 0, kept = 0;
-
-    for (const f of gj.features) {
-      const built = extrude(f);
-      if (!built) continue;
-      kept++;
-      areaSum += built.area;
-      tallest = Math.max(tallest, built.h);
-      if (f.properties.height_source === 'osm') mapped++;
-      const bucket = classOf(built.area);
-      if (!groups.has(bucket)) groups.set(bucket, []);
-      groups.get(bucket).push(built.geo);
-    }
-
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.06, flatShading: false, side: THREE.DoubleSide });
-
-    for (const [bucket, geos] of groups) {
-      const merged = mergeGeometries(geos);
-      if (!merged) continue;
-      const count = merged.attributes.position.count;
-      const colors = new Float32Array(count * 3);
-      const c = colorFor(bucket);
-      for (let i = 0; i < count; i++) { colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b; }
-      merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      merged.userData = { bucket };
-      const mesh = new THREE.Mesh(merged, mat);
-      mesh.userData.bucket = bucket;
-      cityGroup.add(mesh);
-      all.push(mesh);
-    }
-
-    cityGroup.scale.y = exaggeration;
-    el('s-exag').textContent = '×' + exaggeration;
-    el('s-count').textContent = kept.toLocaleString();
-    el('s-mapped').textContent = `${mapped.toLocaleString()} (${Math.round(mapped / Math.max(1, kept) * 100)}%)`;
-    el('s-area').textContent = `${(areaSum / 1e6).toFixed(2)} km²`;
-    el('s-tall').textContent = `${tallest.toFixed(1)} m`;
+    FEATURES = gj.features;
+    buildCity(exaggeration);
     el('loading').classList.add('hide');
     fitView();
     setupExaggeration();
@@ -378,6 +345,55 @@ function mergeGeometries(geos) {
   return out;
 }
 
+
+const CITY_MATERIAL = new THREE.MeshStandardMaterial({
+  vertexColors: true, roughness: 0.82, metalness: 0.06, flatShading: false, side: THREE.DoubleSide,
+});
+
+function buildCity(k) {
+  // clear previous meshes
+  for (const m of all) {
+    cityGroup.remove(m);
+    m.geometry.dispose();
+  }
+  all.length = 0;
+  groups.clear();
+
+  let mapped = 0, areaSum = 0, tallest = 0, kept = 0;
+  for (const f of FEATURES) {
+    const built = extrude(f, k);
+    if (!built) continue;
+    kept++;
+    areaSum += built.area;
+    tallest = Math.max(tallest, built.h / k);       // report the true height, not the exaggerated one
+    if (f.properties.height_source === 'osm') mapped++;
+    const cls = classOf(built.area);
+    if (!groups.has(cls)) groups.set(cls, []);
+    groups.get(cls).push(built.geo);
+  }
+
+  for (const [cls, geos] of groups) {
+    const merged = mergeGeometries(geos);
+    if (!merged) continue;
+    const count = merged.attributes.position.count;
+    const colors = new Float32Array(count * 3);
+    const c = colorFor(cls);
+    for (let i = 0; i < count; i++) { colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b; }
+    merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const mesh = new THREE.Mesh(merged, CITY_MATERIAL);
+    mesh.userData.bucket = cls;
+    cityGroup.add(mesh);
+    all.push(mesh);
+  }
+
+  CITY_STATS = { kept, mapped, areaSum, tallest };
+  el('s-exag').textContent = '×' + k;
+  el('s-count').textContent = kept.toLocaleString();
+  el('s-mapped').textContent = `${mapped.toLocaleString()} (${Math.round(mapped / Math.max(1, kept) * 100)}%)`;
+  el('s-area').textContent = `${(areaSum / 1e6).toFixed(2)} km²`;
+  el('s-tall').textContent = `${tallest.toFixed(1)} m`;
+}
+
 function fitView() {
   const box = new THREE.Box3();
   all.forEach(m => { m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox); });
@@ -395,9 +411,9 @@ function setupExaggeration() {
   buttons.forEach(btn => btn.addEventListener('click', () => {
     buttons.forEach(b => b.classList.toggle('on', b === btn));
     exaggeration = Number(btn.dataset.exag);
-    cityGroup.scale.y = exaggeration;
-    document.getElementById('s-exag').textContent = '×' + exaggeration;
+    buildCity(exaggeration);
   }));
+  buttons.forEach(b => b.classList.toggle('on', Number(b.dataset.exag) === exaggeration));
 }
 
 function setupLayers() {
