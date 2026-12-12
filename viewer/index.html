@@ -177,10 +177,10 @@ function heightOf(props) {
 // one colour. Footprint area is measured from the data and carries real signal:
 // small houses, compounds, and the large institutional/industrial sheds.
 const AREA_CLASSES = [
-  { max: 80,  color: '#8ecfc3', label: '< 80 m² · house' },
-  { max: 200, color: '#86a9c4', label: '80–200 m² · compound' },
-  { max: 600, color: '#c8b489', label: '200–600 m² · block' },
-  { max: 1e9, color: '#c08e80', label: '> 600 m² · hall / industry' },
+  { max: 80,  color: '#8fb3ae', label: '< 80 m² · house' },
+  { max: 200, color: '#7b98a8', label: '80–200 m² · compound' },
+  { max: 600, color: '#63798c', label: '200–600 m² · block' },
+  { max: 1e9, color: '#d59a72', label: '> 600 m² · hall / industry' },
 ];
 const classOf = area => Math.max(0, AREA_CLASSES.findIndex(c => area <= c.max));
 const colorFor = idx => new THREE.Color(AREA_CLASSES[idx].color);
