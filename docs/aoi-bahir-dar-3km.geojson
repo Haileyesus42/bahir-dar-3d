@@ -1,0 +1,38 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "name": "Bahir Dar city centre \u2014 3 km shadow study"
+   },
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       37.377045,
+       11.58003
+      ],
+      [
+       37.404555,
+       11.58003
+      ],
+      [
+       37.404555,
+       11.60717
+      ],
+      [
+       37.377045,
+       11.60717
+      ],
+      [
+       37.377045,
+       11.58003
+      ]
+     ]
+    ]
+   }
+  }
+ ]
+}
