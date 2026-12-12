@@ -61,18 +61,20 @@ let tris = 0;
 const tileset = await (await fetch('../data/tiles/tileset.json')).json();
 const children = tileset.root.children || [];
 
-await Promise.all(children.map(async child => {
-  const uri = '../data/tiles/' + child.content.uri;
-  const gltf = await loader.loadAsync(uri);
+let failed = 0;
+const results = await Promise.allSettled(children.map(async child => {
+  const gltf = await loader.loadAsync('../data/tiles/' + child.content.uri);
   gltf.scene.traverse(o => {
-    if (o.isMesh && o.geometry.index) tris += o.geometry.index.count / 3;
-    else if (o.isMesh) tris += o.geometry.attributes.position.count / 3;
+    if (!o.isMesh) return;
+    if (o.geometry.index) tris += o.geometry.index.count / 3;
+    else tris += o.geometry.attributes.position.count / 3;
   });
   scene.add(gltf.scene);
   tiles.push(gltf.scene);
 }));
+for (const r of results) if (r.status === 'rejected') failed++;
 
-document.getElementById('s-tiles').textContent = tiles.length;
+document.getElementById('s-tiles').textContent = tiles.length + (failed ? ` (${failed} failed)` : '');
 document.getElementById('s-tris').textContent = Math.round(tris).toLocaleString();
 
 const box = new THREE.Box3();
