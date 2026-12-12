@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
-OUT = ROOT / "data" / "buildings.geojson"
+OUT = ROOT / "data" / "buildings_osm.geojson"
 
 FLOOR_M = 3.2
 DEFAULT_M = 6.4

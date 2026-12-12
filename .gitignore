@@ -1,3 +1,7 @@
 data/raw/
+data/ms/*.csv.gz
+data/ms/*.gz
 __pycache__/
 .DS_Store
+*.png
+!docs/preview.png

@@ -6,7 +6,7 @@ This is the **LOD1** stage of a larger plan: every building extruded from its fo
 
 ![Status](https://img.shields.io/badge/status-LOD1%20working-72f4cb) ![Data](https://img.shields.io/badge/data-OpenStreetMap%20ODbL-264653)
 
-**[Live demo →](https://haileyesus42.github.io/bahir-dar-3d/)** · 3,864 buildings, 1.39 km² of footprints
+**[Live demo →](https://haileyesus42.github.io/bahir-dar-3d/)** · 11,410 buildings, 2.32 km² of footprints, on real terrain · **[3D Tiles view →](https://haileyesus42.github.io/bahir-dar-3d/viewer/cesium.html)**
 
 ![Bahir Dar LOD1 model](docs/preview.png)
 
@@ -16,7 +16,7 @@ This is the **LOD1** stage of a larger plan: every building extruded from its fo
 
 City-scale 3D has three separable problems — footprints, heights, and appearance. Most failed projects try to solve all three at once on a budget.
 
-- **Footprints are free and legal.** OpenStreetMap has them for Bahir Dar under ODbL.
+- **Footprints are free and legal.** OpenStreetMap and Microsoft's GlobalMLBuildingFootprints both cover Bahir Dar; the merge here uses OSM first and tops up with Microsoft where OSM has no building.
 - **Heights are the real work.** OSM carries `height`/`building:levels` for only a fraction of buildings; the rest need inference from imagery (shadows, stereo, monocular depth) or survey.
 - **Appearance comes last.** Roof shape and façade texture only matter once the massing is right.
 
@@ -25,27 +25,47 @@ So: get the massing right first, in a format that loads fast, and treat height e
 ## What it does
 
 ```
-OSM API (tiled, 50k-node limit)
-        │  scripts/fetch_osm.py  → data/raw/*.xml
-        ▼
-   build_geojson.py  →  data/buildings.geojson
-        │                 (footprint + height + height_source)
-        ▼
-   viewer/index.html  →  Three.js extruded model
-                         colour-ramped by height, filterable
+OSM API (tiled, 50k-node limit)      Microsoft GlobalMLBuildingFootprints
+        │ scripts/fetch_osm.py               │ scripts/merge_footprints.py
+        ▼                                    ▼
+   data/buildings_osm.geojson ─────────► data/buildings.geojson  (11,410)
+                                              │
+   AWS Terrain Tiles (Copernicus/SRTM)        │
+        │ scripts/fetch_dem.py                 │
+        ▼                                     ▼
+   data/terrain.json ──────────────► viewer/index.html   Three.js, terrain-aware
+                                              │
+                                  scripts/export_3dtiles.py
+                                              ▼
+                                  data/tiles/ (tileset.json + city.glb)
+                                              ▼
+                                  viewer/cesium.html    CesiumJS
 ```
 
 - Footprints are projected to local metres (equirectangular around the city centre) so the scene is metric, not "degrees".
 - Heights come from `height`, then `building:levels` × 3.2 m, then a type-aware default (3 m for sheds/garages, 6.4 m for everything else). Every feature records which source was used.
-- Geometry is merged into height buckets (one mesh per 2 m band) instead of one mesh per building — a few hundred draw calls collapse to a handful, which is what keeps 10k+ buildings interactive.
+- Geometry is merged into height buckets (one mesh per 2 m band) instead of one mesh per building — a few hundred draw calls collapse to a handful, which is what keeps 11k+ buildings interactive.
+- Every building is placed on sampled Copernicus terrain rather than y = 0, so hillside buildings sit where they belong.
+- The same geometry is exported to a 3D Tiles tileset (glTF 2.0) for Cesium, proving the city-scale delivery path.
 
 ## Run it
 
 ```bash
-python3 scripts/fetch_osm.py      # downloads tiles into data/raw (slow: OSM rate limits)
-python3 scripts/build_geojson.py  # data/raw → data/buildings.geojson
-python3 -m http.server 8000       # serve the folder
-# open http://localhost:8000/viewer/
+python3 scripts/fetch_osm.py        # OSM tiles → data/raw (slow: OSM rate limits)
+python3 scripts/build_geojson.py    # data/raw → data/buildings_osm.geojson
+python3 scripts/merge_footprints.py # + Microsoft footprints → data/buildings.geojson
+python3 scripts/fetch_dem.py        # terrain → data/terrain.json
+python3 scripts/export_3dtiles.py   # → data/tiles/city.glb + tileset.json
+python3 -m http.server 8000
+# Three.js  http://localhost:8000/viewer/
+# Cesium    http://localhost:8000/viewer/cesium.html
+```
+
+Shadow heights are a separate, capture-dependent step:
+
+```bash
+python3 scripts/shadow_heights.py --selftest                    # verifies the maths
+python3 scripts/shadow_heights.py --utc 2026-12-11T09:30:00Z    # sun geometry for a capture
 ```
 
 The viewer must be served over HTTP — opening the HTML from the filesystem will fail on `fetch()`.
@@ -59,10 +79,11 @@ Drag to orbit, scroll to zoom, right-drag to pan. The slider hides every buildin
 | | |
 |---|---|
 | Level of detail | LOD1 — flat-roofed blocks, no roof shape, no textures |
-| Terrain | Flat. No DEM, so hillside buildings sit at y = 0 |
-| Heights | Mostly estimated; mapped heights are reported in the HUD |
-| Coverage | The downloaded tile set, not the full city |
-| Acquisition | OSM API allows 50k nodes per request, so fetching is tiled and slow |
+| Terrain | Copernicus/SRTM-derived DEM, 192×192 over the bbox (~40 m), sampled per building |
+| Heights | Estimated (6.4 m default) except 12 mapped in OSM; the HUD reports the split |
+| Coverage | 11,410 buildings, 2.32 km² of footprints, 8 km × 8 km bbox |
+| 3D Tiles | Single-tile tileset (184,743 triangles, 13 MB GLB); tiling strategy described below |
+| Cesium view | Tileset loads and the camera positions correctly; visual confirmation still pending in a real browser |
 
 These are deliberate. Each has a known fix in the roadmap.
 
@@ -70,19 +91,37 @@ These are deliberate. Each has a known fix in the roadmap.
 
 | Stage | What it adds | Source | Cost |
 |---|---|---|---|
-| **LOD1** ✅ | Footprints + heights | OSM + tag heuristics | free |
-| **LOD1.5** | Real terrain | Copernicus DEM 30 m / SRTM | free |
-| **LOD1.5** | Better heights | Shadow length from high-res imagery + solar geometry | low |
+| **LOD1** ✅ | Footprints + heights | OSM + Microsoft footprints, tag heuristics | free |
+| **LOD1.5** ✅ | Real terrain | AWS Terrain Tiles (Copernicus/SRTM) | free |
+| **LOD1.5** ⏳ | Better heights | Shadow length from one high-res capture + solar geometry — maths implemented and self-tested, awaiting a SkyFi/DEM capture | low |
+| **Delivery** ✅ | 3D Tiles export | glTF 2.0 tileset → CesiumJS | free |
 | **LOD2** | Roof shapes, setbacks | Satellite stereo DSM (Pléiades/SkyFi) or drone photogrammetry | medium |
 | **LOD2.5** | Façade texture | Oblique drone captures | medium |
 | **LOD3** | Windows, balconies, detail | Close-range photogrammetry / LiDAR | high |
-| **Delivery** | Streaming to Cesium/Unreal | 3D Tiles export | medium |
 
-The height-estimation step is the interesting research problem: for a building of footprint *A* casting a shadow of length *L* with sun elevation *θ*, the height is `h = L · tan θ`. With sun angle from the capture timestamp and shadow masks from segmentation, that gives metric heights without stereo — and it is exactly the kind of problem this stack is for.
+## Shadow heights
+
+For a building casting a shadow of length *L* under sun elevation *θ*:
+
+```
+h = L · tan θ
+```
+
+`scripts/shadow_heights.py` implements both halves of that: solar position from a UTC timestamp and coordinates (NOAA approximation), and shadow sampling along the sun's azimuth from a footprint edge. It ships with a synthetic self-test so the geometry can be verified without imagery:
+
+```
+sun: elevation 55.4°  azimuth 182.6°
+true height 18.0 m → expected shadow 12.4 m
+measured shadow 12.2 m → height 17.79 m (1.2% error)
+PASS
+```
+
+What is missing is the input: one high-resolution capture with a known timestamp, and a shadow mask (segmentation). SkyFi imagery already used for the Durban solar work is the obvious source. Once that exists, the city's 11k estimated heights can be replaced with measured ones, validated against the 12 OSM-tagged buildings.
 
 ## Data and licensing
 
-- Building footprints: **© OpenStreetMap contributors**, [ODbL](https://www.openstreetmap.org/copyright). Attribution is rendered in the viewer and must stay if you reuse this.
+- Building footprints: **© OpenStreetMap contributors**, [ODbL](https://www.openstreetmap.org/copyright), plus **Microsoft GlobalMLBuildingFootprints** (CDLA-Permissive-2.0). Attribution is rendered in the viewer and must stay if you reuse this.
+- Terrain: AWS Terrain Tiles, derived from Copernicus DEM and SRTM (public domain / CC0).
 - Height values derived from OSM tags inherit the same licence; estimated heights are this project's own inference and should be treated as approximate.
 - A production deployment should pull from a Geofabrik extract or a self-hosted Overpass rather than tiling the public API.
 

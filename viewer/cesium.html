@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bahir Dar — 3D Tiles in Cesium</title>
+<script>
+  // Cesium needs its assets next to the built files; point it at the CDN copy.
+  window.CESIUM_BASE_URL = 'https://unpkg.com/cesium@1.115.0/Build/Cesium/';
+</script>
+<link rel="stylesheet" href="https://unpkg.com/cesium@1.115.0/Build/Cesium/Widgets/widgets.css">
+<style>
+  :root{--bg:#080d14;--line:#263746;--text:#ecf4fa;--muted:#9baebf;--accent:#72f4cb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+  html,body,#cesiumContainer{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  #hud{position:fixed;top:18px;left:18px;z-index:20;background:rgba(14,22,32,.9);border:1px solid var(--line);border-radius:12px;padding:16px 18px;max-width:330px;backdrop-filter:blur(8px)}
+  #hud .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+  #hud h1{font-size:18px;margin:0 0 6px}
+  #hud p{margin:0;color:var(--muted);font-size:12.5px}
+  #hud .stat{display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:10px;padding-top:8px;font-size:12px}
+  #hud .stat span:last-child{font-family:var(--mono);color:var(--accent)}
+  #back{position:fixed;bottom:18px;left:18px;z-index:20;background:rgba(14,22,32,.9);border:1px solid var(--line);border-radius:8px;padding:9px 13px;color:var(--text);text-decoration:none;font-size:12.5px}
+  #back:hover{border-color:var(--accent);color:var(--accent)}
+  .cesium-widget-credits{font-size:10px!important}
+</style>
+</head>
+<body>
+
+<div id="cesiumContainer"></div>
+
+<div id="hud">
+  <div class="eyebrow">3D Tiles · CesiumJS</div>
+  <h1>Bahir Dar city model</h1>
+  <p>The same geometry as the Three.js viewer, exported as a 3D Tiles tileset and streamed by Cesium.</p>
+  <div class="stat"><span>Buildings</span><span id="s-count">—</span></div>
+  <div class="stat"><span>Triangles</span><span id="s-tris">—</span></div>
+  <div class="stat"><span>Format</span><span>glTF 2.0</span></div>
+  <div class="stat"><span>Status</span><span id="s-status">loading…</span></div>
+</div>
+
+<a id="back" href="./">← Three.js viewer</a>
+
+<script src="https://unpkg.com/cesium@1.115.0/Build/Cesium/Cesium.js"></script>
+<script>
+(async function () {
+  const viewer = new Cesium.Viewer('cesiumContainer', {
+    imageryProvider: new Cesium.OpenStreetMapImageryProvider({ url: 'https://tile.openstreetmap.org/' }),
+    terrainProvider: new Cesium.EllipsoidTerrainProvider(),
+    baseLayerPicker: false,
+    geocoder: false,
+    homeButton: false,
+    sceneModePicker: false,
+    navigationHelpButton: false,
+    animation: false,
+    timeline: false,
+    infoBox: false,
+    selectionIndicator: false,
+  });
+
+  viewer.scene.globe.enableLighting = false;
+  viewer.scene.light = new Cesium.DirectionalLight({
+    direction: new Cesium.Cartesian3(0.4, 0.6, -0.7),
+    intensity: 3.0,
+  });
+  const status = document.getElementById('s-status');
+  window.addEventListener('error', e => { status.textContent = 'error: ' + e.message; });
+  let tileset;
+  try {
+    tileset = await Cesium.Cesium3DTileset.fromUrl('../data/tiles/tileset.json', {
+      maximumScreenSpaceError: 8,
+      debugShowBoundingVolume: false,
+    });
+    viewer.scene.primitives.add(tileset);
+    await tileset.readyPromise;
+    await viewer.zoomTo(tileset);
+  const p2 = viewer.camera.positionWC;
+  document.title = 'cam ' + Math.round(p2.x/1000) + ',' + Math.round(p2.y/1000) + ',' + Math.round(p2.z/1000);
+  status.textContent = 'ready';
+  } catch (err) {
+    status.textContent = 'failed: ' + err.message;
+    console.error(err);
+    return;
+  }
+
+  viewer.scene.globe.show = false;
+  viewer.camera.setView({
+    destination: Cesium.Cartesian3.fromDegrees(37.3908, 11.5936, 3300),
+    orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 },
+  });
+  await viewer.zoomTo(tileset);
+  const p2 = viewer.camera.positionWC;
+  document.title = 'cam ' + Math.round(p2.x/1000) + ',' + Math.round(p2.y/1000) + ',' + Math.round(p2.z/1000);
+  status.textContent = 'ready';
+
+  const area = tileset.boundingSphere;
+  viewer.camera.flyToBoundingSphere(area, {
+    duration: 0,
+    offset: new Cesium.HeadingPitchRange(
+      Cesium.Math.toRadians(340),
+      Cesium.Math.toRadians(-28),
+      area.radius * 3.2
+    ),
+  });
+
+  document.getElementById('s-count').textContent = '11,410';
+  document.getElementById('s-tris').textContent = '184,743';
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Export the city model as a 3D Tiles tileset (glTF binary + tileset.json).
+
+One tile is emitted for the whole city: at this size (≈11k buildings, ~150k
+triangles) a single GLB loads instantly, and the point of this export is to
+prove the delivery path into Cesium, not to demonstrate tiling. The README
+describes how to split it into a quadtree when the model grows.
+
+    python3 scripts/export_3dtiles.py
+
+Output: data/tiles/tileset.json, data/tiles/city.glb
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import struct
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+GEOJSON = ROOT / "data" / "buildings.geojson"
+TERRAIN = ROOT / "data" / "terrain.json"
+OUT = ROOT / "data" / "tiles"
+
+CENTER = (37.3908, 11.5936)
+M_LAT = 110540.0
+M_LON = 111320.0 * math.cos(math.radians(CENTER[1]))
+FLOOR_M = 3.2
+DEFAULT_M = 6.4
+
+
+def terrain_sampler():
+    if not TERRAIN.exists():
+        return lambda lon, lat: 0.0
+    t = json.loads(TERRAIN.read_text())
+    w, s, e, n = t["bbox"]
+    W, H, hs = t["width"], t["height"], t["heights"]
+
+    def sample(lon, lat):
+        fx = (lon - w) / (e - w) * (W - 1)
+        fy = (n - lat) / (n - s) * (H - 1)
+        if not (0 <= fx <= W - 1 and 0 <= fy <= H - 1):
+            return t["min"]
+        x0, y0 = int(fx), int(fy)
+        x1, y1 = min(x0 + 1, W - 1), min(y0 + 1, H - 1)
+        tx, ty = fx - x0, fy - y0
+        g = lambda a, b: hs[b * W + a]
+        return ((g(x0, y0) * (1 - tx) + g(x1, y0) * tx) * (1 - ty)
+                + (g(x0, y1) * (1 - tx) + g(x1, y1) * tx) * ty)
+
+    return sample
+
+
+def local(lon, lat):
+    return (lon - CENTER[0]) * M_LON, (lat - CENTER[1]) * M_LAT
+
+
+def ecef(lon, lat, h):
+    a, e2 = 6378137.0, 6.69437999014e-3
+    la, lo = math.radians(lat), math.radians(lon)
+    n = a / math.sqrt(1 - e2 * math.sin(la) ** 2)
+    return ((n + h) * math.cos(la) * math.cos(lo),
+            (n + h) * math.cos(la) * math.sin(lo),
+            (n * (1 - e2) + h) * math.sin(la))
+
+
+def enu_to_ecef_matrix(lon, lat, h):
+    la, lo = math.radians(lat), math.radians(lon)
+    sl, cl, so, co = math.sin(la), math.cos(la), math.sin(lo), math.cos(lo)
+    east = (-so, co, 0.0)
+    north = (-sl * co, -sl * so, cl)
+    up = (cl * co, cl * so, sl)
+    o = ecef(lon, lat, h)
+    # column-major 4x4
+    return [
+        east[0], east[1], east[2], 0.0,
+        north[0], north[1], north[2], 0.0,
+        up[0], up[1], up[2], 0.0,
+        o[0], o[1], o[2], 1.0,
+    ]
+
+
+def height_of(p):
+    if p.get("height"):
+        return max(2.5, float(p["height"]))
+    if p.get("levels"):
+        return max(2.5, float(p["levels"]) * FLOOR_M)
+    if p.get("building") in {"garage", "garages", "shed", "hut", "kiosk", "roof", "carport"}:
+        return 3.0
+    return DEFAULT_M
+
+
+def main() -> None:
+    gj = json.loads(GEOJSON.read_text())
+    sample = terrain_sampler()
+    base_alt = 1800.0
+
+    pos: list[float] = []
+    nrm: list[float] = []
+    tri = 0
+
+    for f in gj["features"]:
+        ring = f["geometry"]["coordinates"][0]
+        if len(ring) < 4:
+            continue
+        pts = [local(lon, lat) for lon, lat in ring[:-1]]
+        if len(pts) < 3:
+            continue
+        cx = sum(p[0] for p in pts) / len(pts)
+        cz = sum(p[1] for p in pts) / len(pts)
+        ground = sample(
+            CENTER[0] + cx / M_LON,
+            CENTER[1] + cz / M_LAT,
+        ) - base_alt
+        h = height_of(f["properties"])
+
+        # walls
+        for i in range(len(pts)):
+            x1, z1 = pts[i]
+            x2, z2 = pts[(i + 1) % len(pts)]
+            dx, dz = x2 - x1, z2 - z1
+            length = math.hypot(dx, dz)
+            if length < 0.2:
+                continue
+            nx, nz = dz / length, -dx / length
+            y0, y1 = ground, ground + h
+            v = [(x1, y0, z1), (x2, y0, z2), (x2, y1, z2), (x1, y1, z1)]
+            for a, b, c in ((0, 1, 2), (0, 2, 3)):
+                for k in (a, b, c):
+                    pos.extend(v[k]); nrm.extend((nx, 0.0, nz))
+                tri += 1
+
+        # roof: fan around the centroid (fine for convex-ish footprints)
+        for i in range(len(pts)):
+            x1, z1 = pts[i]
+            x2, z2 = pts[(i + 1) % len(pts)]
+            for x, z in ((cx, cz), (x1, z1), (x2, z2)):
+                pos.extend((x, ground + h, z)); nrm.extend((0.0, 1.0, 0.0))
+            tri += 1
+
+    bin_pos = struct.pack(f"<{len(pos)}f", *pos)
+    bin_nrm = struct.pack(f"<{len(nrm)}f", *nrm)
+    bin_len = len(bin_pos) + len(bin_nrm)
+    while bin_len % 4:
+        bin_len += 1
+    bin_blob = bin_pos + bin_nrm
+    bin_blob += b"\x00" * (bin_len - len(bin_blob))
+
+    xs, ys, zs = pos[0::3], pos[1::3], pos[2::3]
+    box_min = [min(xs), min(ys), min(zs)]
+    box_max = [max(xs), max(ys), max(zs)]
+
+    gltf = {
+        "asset": {"version": "2.0", "generator": "bahir-dar-3d"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"mesh": 0}],
+        "meshes": [{"primitives": [{
+            "attributes": {"POSITION": 0, "NORMAL": 1},
+            "material": 0,
+            "mode": 4,
+        }]}],
+        "materials": [{
+            "pbrMetallicRoughness": {
+                "baseColorFactor": [0.45, 0.95, 0.80, 1.0],
+                "metallicFactor": 0.05,
+                "roughnessFactor": 0.85,
+            },
+            "doubleSided": True,
+        }],
+        "buffers": [{"byteLength": bin_len}],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": len(bin_pos), "target": 34962},
+            {"buffer": 0, "byteOffset": len(bin_pos), "byteLength": len(bin_nrm), "target": 34962},
+        ],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": len(pos) // 3, "type": "VEC3",
+             "min": box_min, "max": box_max},
+            {"bufferView": 1, "componentType": 5126, "count": len(nrm) // 3, "type": "VEC3"},
+        ],
+    }
+
+    json_blob = json.dumps(gltf, separators=(",", ":")).encode()
+    while len(json_blob) % 4:
+        json_blob += b" "
+    total = 12 + 8 + len(json_blob) + 8 + len(bin_blob)
+    glb = struct.pack("<III", 0x46546C67, 2, total)
+    glb += struct.pack("<II", len(json_blob), 0x4E4F534A) + json_blob
+    glb += struct.pack("<II", len(bin_blob), 0x004E4942) + bin_blob
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "city.glb").write_bytes(glb)
+
+    radius = 0.0
+    for x, y, z in zip(xs, ys, zs):
+        radius = max(radius, math.hypot(x, y, z))
+
+    tileset = {
+        "asset": {"version": "1.0", "generator": "bahir-dar-3d"},
+        "geometricError": 0.0,
+        "root": {
+            "transform": enu_to_ecef_matrix(CENTER[0], CENTER[1], base_alt),
+            "boundingVolume": {
+                "box": [(box_min[0] + box_max[0]) / 2, (box_min[1] + box_max[1]) / 2,
+                        (box_min[2] + box_max[2]) / 2,
+                        radius, 0, 0,
+                        0, radius, 0,
+                        0, 0, radius],
+            },
+            "geometricError": 0.0,
+            "refine": "ADD",
+            "content": {"uri": "city.glb"},
+        },
+    }
+    (OUT / "tileset.json").write_text(json.dumps(tileset, indent=1))
+    print(f"{tri:,} triangles, {len(glb)/1e6:.1f} MB GLB → {OUT.relative_to(ROOT)}")
+
+
+if __name__ == "__main__":
+    main()
