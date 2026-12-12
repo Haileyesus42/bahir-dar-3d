@@ -177,10 +177,10 @@ function heightOf(props) {
 // one colour. Footprint area is measured from the data and carries real signal:
 // small houses, compounds, and the large institutional/industrial sheds.
 const AREA_CLASSES = [
-  { max: 80,  color: '#7fd8c8', label: '< 80 m² · house' },
-  { max: 200, color: '#5fa8de', label: '80–200 m² · compound' },
-  { max: 600, color: '#e8b854', label: '200–600 m² · block' },
-  { max: 1e9, color: '#e8806f', label: '> 600 m² · hall / industry' },
+  { max: 80,  color: '#8ecfc3', label: '< 80 m² · house' },
+  { max: 200, color: '#86a9c4', label: '80–200 m² · compound' },
+  { max: 600, color: '#c8b489', label: '200–600 m² · block' },
+  { max: 1e9, color: '#c08e80', label: '> 600 m² · hall / industry' },
 ];
 const classOf = area => Math.max(0, AREA_CLASSES.findIndex(c => area <= c.max));
 const colorFor = idx => new THREE.Color(AREA_CLASSES[idx].color);
@@ -287,7 +287,7 @@ function buildTerrain() {
 
 const cityGroup = new THREE.Group();
 scene.add(cityGroup);
-let exaggeration = 3.0;
+let exaggeration = 2.0;
 
 let FEATURES = [];
 let CITY_STATS = null;
@@ -303,6 +303,7 @@ Promise.all([
   fetch('../data/basemap.json').then(r => r.ok ? r.json() : null).catch(() => null),
 ]).then(([terrain, imagery, basemap]) => {
   IMAGERY = imagery || basemap || null;
+  exaggeration = imagery ? 3 : 2;
   if (imagery || basemap) {
     const loader = new THREE.TextureLoader();
     if (imagery) {
@@ -426,6 +427,11 @@ function fitView() {
   controls.update();
 }
 
+function syncExagButtons() {
+  document.querySelectorAll('#exag button').forEach(b =>
+    b.classList.toggle('on', Number(b.dataset.exag) === exaggeration));
+}
+
 function setupExaggeration() {
   const buttons = [...document.querySelectorAll('#exag button')];
   buttons.forEach(btn => btn.addEventListener('click', () => {
@@ -455,6 +461,12 @@ function setupLayers() {
       mat.vertexColors = false;
     }
     mat.needsUpdate = true;
+    const want = (layer === 'terrain') ? 2 : 3;
+    if (want !== exaggeration) {
+      exaggeration = want;
+      buildCity(exaggeration);
+      syncExagButtons();
+    }
   }));
   const wanted = new URLSearchParams(location.search).get('layer');
   if (wanted) {
