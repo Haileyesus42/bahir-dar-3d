@@ -4,9 +4,9 @@ An open, reproducible 3D city model of Bahir Dar, Ethiopia — built from open b
 
 This is the **LOD1** stage of a larger plan: every building extruded from its footprint to a mapped (or estimated) height, rendered as an interactive scene. It is the layer you can build legally and cheaply today; the roadmap below takes it to LOD2/LOD3 with satellite stereo and drone photogrammetry.
 
-![Status](https://img.shields.io/badge/status-LOD1%20working-72f4cb) ![Data](https://img.shields.io/badge/data-OpenStreetMap%20ODbL-264653)
+![Status](https://img.shields.io/badge/status-LOD1%20working-72f4cb) ![Data](https://img.shields.io/badge/data-OSM%20%C2%B7%20Microsoft%20%C2%B7%20Google-264653)
 
-**[Live demo →](https://haileyesus42.github.io/bahir-dar-3d/)** · 11,410 buildings, 2.32 km² of footprints, on real terrain · **[3D Tiles loader →](https://haileyesus42.github.io/bahir-dar-3d/viewer/tiles.html)**
+**[Live demo →](https://haileyesus42.github.io/bahir-dar-3d/)** · 94,406 buildings, 9.01 km² of footprints, on real terrain · **[3D Tiles loader →](https://haileyesus42.github.io/bahir-dar-3d/viewer/tiles.html)**
 
 ![Bahir Dar LOD1 model](docs/preview.png)
 
@@ -82,9 +82,9 @@ Drag to orbit, scroll to zoom, right-drag to pan. The slider hides every buildin
 
 ![Footprints over the 2026-12-11 capture](docs/coverage-check.jpg)
 
-The red outlines are all 11,410 footprints, drawn over the capture. They cover the western and central city; **the eastern districts — clearly built-up in the imagery — have almost none.** Neither OpenStreetMap nor Microsoft's GlobalMLBuildingFootprints has mapped them.
+The red outlines are the **94,406** footprints, drawn over the capture. Google Open Buildings filled the eastern districts that OpenStreetMap and Microsoft had left blank: the count went from 11,410 to 94,406 and footprint area from 2.32 to 9.01 km².
 
-This is the honest limit of the model: 11,410 buildings is the count of what exists in open data, not the count of what exists in Bahir Dar. Filling that gap needs a footprint source with denser Ethiopian coverage (Google Open Buildings is the usual candidate) or manual digitisation.
+Remaining gaps are now sparse and local — a few blocks where even Google's model has no detection, plus the industrial edge. The honest statement is: this is what three open datasets agree exists, which is far closer to the city than any one of them alone.
 
 ## Status and limits
 

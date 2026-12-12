@@ -6,3 +6,4 @@ __pycache__/
 *.png
 !docs/preview.png
 data/imagery/
+data/buildings.geojson
