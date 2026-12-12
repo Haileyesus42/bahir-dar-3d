@@ -43,7 +43,9 @@ OSM API (tiled, 50k-node limit)      Microsoft GlobalMLBuildingFootprints
 ```
 
 - Footprints are projected to local metres (equirectangular around the city centre) so the scene is metric, not "degrees".
-- Heights come from `height`, then `building:levels` × 3.2 m, then a type-aware default (3 m for sheds/garages, 6.4 m for everything else). Every feature records which source was used.
+- Heights come from `height`, then `building:levels` × 3.2 m, then a low-rise model tuned to Bahir Dar: 4.6 m for the single-storey majority, 6 m for compounds above 1,200 m², 8.5 m for halls above 2,500 m². Every feature records which source was used.
+- **Colour encodes footprint area, not height.** Almost no building in the city has a height tag, so a height ramp paints everything one shade — dishonest about how much is known. Area is measured from the data and separates houses, compounds, blocks and industrial halls. The legend says so.
+- **Height exaggeration ×1 / ×2 / ×3** is a display control, not data: at 1:1 a 4.6 m house is a few pixels at city scale. The HUD shows the current factor.
 - Geometry is merged into height buckets (one mesh per 2 m band) instead of one mesh per building — a few hundred draw calls collapse to a handful, which is what keeps 11k+ buildings interactive.
 - Every building is placed on sampled Copernicus terrain rather than y = 0, so hillside buildings sit where they belong.
 - The same geometry is exported to a 3D Tiles tileset (glTF 2.0) for Cesium, proving the city-scale delivery path.

@@ -50,13 +50,20 @@
   <div class="stat"><span>Tallest</span><span id="s-tall">—</span></div>
   <div class="stat"><span>Terrain</span><span id="s-elev">—</span></div>
   <div class="stat"><span>Imagery</span><span id="s-capture">—</span></div>
+  <div class="stat"><span>Height scale</span><span id="s-exag">×2</span></div>
 </div>
 
 <div id="controls" class="panel">
-  <label>Minimum height <input id="minh" type="range" min="0" max="25" value="0" step="1"><b id="minh-v" style="font-family:var(--mono);color:var(--accent)">0 m</b></label>
+  <label>Minimum footprint <input id="minh" type="range" min="0" max="3" value="0" step="1"><b id="minh-v" style="font-family:var(--mono);color:var(--accent)">0 m²</b></label>
   <div class="row">
     <button id="reset">Reset view</button>
     <button id="rot">Auto-rotate</button>
+  </div>
+  <div class="row" id="exag">
+    <span style="font-size:12px;color:var(--muted);align-self:center">Height ×</span>
+    <button data-exag="1">1</button>
+    <button data-exag="2" class="on">2</button>
+    <button data-exag="3">3</button>
   </div>
   <div class="row" id="layers">
     <button data-layer="sat" class="on">Satellite</button>
@@ -66,9 +73,8 @@
 </div>
 
 <div id="legend" class="panel">
-  <div>Height</div>
-  <div class="bar"></div>
-  <div class="ends"><span>0 m</span><span>30 m+</span></div>
+  <div style="margin-bottom:6px">Footprint</div>
+  <div id="legend-rows"></div>
 </div>
 
 <div id="credit">Footprints © OpenStreetMap (ODbL) + Microsoft (CDLA-Permissive-2.0) · terrain: Copernicus DEM / SRTM</div>
@@ -139,19 +145,32 @@ scene.add(grid);
 // local metre projection
 const toXY = (lon, lat) => [ (lon - CENTER[0]) * M_PER_DEG_LON, (lat - CENTER[1]) * M_PER_DEG_LAT ];
 
+// Bahir Dar is a low-rise city: most houses are single storey, ~4-5 m.
+// Mapped values always win; otherwise use type and footprint size.
 function heightOf(props) {
   if (props.height) return Math.max(2.5, Number(props.height));
   if (props.levels) return Math.max(2.5, Number(props.levels) * FLOOR_M);
-  if (['garage', 'garages', 'shed', 'hut', 'kiosk', 'roof'].includes(props.building)) return 3;
-  return DEFAULT_M;
+  const t = (props.building || '').toLowerCase();
+  if (['garage', 'garages', 'shed', 'hut', 'kiosk', 'roof', 'carport', 'tent'].includes(t)) return 3;
+  if (['school', 'university', 'hospital', 'industrial', 'warehouse', 'factory', 'hotel', 'commercial'].includes(t)) return 8;
+  if (['apartments', 'office', 'retail'].includes(t)) return 10;
+  const a = props.area || 0;
+  if (a > 2500) return 8.5;     // warehouses, halls, school blocks
+  if (a > 1200) return 6.0;     // multi-room compounds
+  return 4.6;                    // the single-storey majority
 }
 
-const colorFor = h => {
-  const t = Math.min(1, h / 30);
-  const c = new THREE.Color();
-  c.setHSL(0.55 - 0.42 * t, 0.55, 0.42 + 0.18 * t);
-  return c;
-};
+// Heights in Bahir Dar are almost all unmapped, so colouring by height paints
+// one colour. Footprint area is measured from the data and carries real signal:
+// small houses, compounds, and the large institutional/industrial sheds.
+const AREA_CLASSES = [
+  { max: 80,  color: '#7fd8c8', label: '< 80 m² · house' },
+  { max: 200, color: '#5fa8de', label: '80–200 m² · compound' },
+  { max: 600, color: '#e8b854', label: '200–600 m² · block' },
+  { max: 1e9, color: '#e8806f', label: '> 600 m² · hall / industry' },
+];
+const classOf = area => Math.max(0, AREA_CLASSES.findIndex(c => area <= c.max));
+const colorFor = idx => new THREE.Color(AREA_CLASSES[idx].color);
 
 function extrude(feature) {
   const ring = feature.geometry.coordinates[0];
@@ -164,6 +183,8 @@ function extrude(feature) {
   const area = Math.abs(shape.getPoints().length ? THREE.ShapeUtils.area(pts) : 0);
   if (area < 4) return null;                        // skip sub-4 m² slivers
 
+  const areaM2 = Math.abs(THREE.ShapeUtils.area(pts));
+  feature.properties.area = areaM2;
   const h = heightOf(feature.properties);
   let cx = 0, cz = 0;
   for (const p of pts) { cx += p.x; cz += p.y; }
@@ -251,6 +272,10 @@ function buildTerrain() {
   return mesh;
 }
 
+const cityGroup = new THREE.Group();
+scene.add(cityGroup);
+let exaggeration = 2.0;
+
 const groups = new Map();   // height bucket -> array of geometries (for the filter)
 let all = [];
 
@@ -291,7 +316,7 @@ Promise.all([
       areaSum += built.area;
       tallest = Math.max(tallest, built.h);
       if (f.properties.height_source === 'osm') mapped++;
-      const bucket = Math.floor(built.h / bucketSize);
+      const bucket = classOf(built.area);
       if (!groups.has(bucket)) groups.set(bucket, []);
       groups.get(bucket).push(built.geo);
     }
@@ -303,22 +328,25 @@ Promise.all([
       if (!merged) continue;
       const count = merged.attributes.position.count;
       const colors = new Float32Array(count * 3);
-      const c = colorFor((bucket + 0.5) * bucketSize);
+      const c = colorFor(bucket);
       for (let i = 0; i < count; i++) { colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b; }
       merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       merged.userData = { bucket };
       const mesh = new THREE.Mesh(merged, mat);
       mesh.userData.bucket = bucket;
-      scene.add(mesh);
+      cityGroup.add(mesh);
       all.push(mesh);
     }
 
+    cityGroup.scale.y = exaggeration;
+    el('s-exag').textContent = '×' + exaggeration;
     el('s-count').textContent = kept.toLocaleString();
     el('s-mapped').textContent = `${mapped.toLocaleString()} (${Math.round(mapped / Math.max(1, kept) * 100)}%)`;
     el('s-area').textContent = `${(areaSum / 1e6).toFixed(2)} km²`;
     el('s-tall').textContent = `${tallest.toFixed(1)} m`;
     el('loading').classList.add('hide');
     fitView();
+    setupExaggeration();
     setupLayers();
   })
   .catch(err => {
@@ -362,6 +390,16 @@ function fitView() {
   controls.update();
 }
 
+function setupExaggeration() {
+  const buttons = [...document.querySelectorAll('#exag button')];
+  buttons.forEach(btn => btn.addEventListener('click', () => {
+    buttons.forEach(b => b.classList.toggle('on', b === btn));
+    exaggeration = Number(btn.dataset.exag);
+    cityGroup.scale.y = exaggeration;
+    document.getElementById('s-exag').textContent = '×' + exaggeration;
+  }));
+}
+
 function setupLayers() {
   const buttons = [...document.querySelectorAll('#layers button')];
   const mat = terrainMesh && terrainMesh.material;
@@ -386,8 +424,9 @@ function setupLayers() {
 
 el('minh').addEventListener('input', e => {
   const min = Number(e.target.value);
-  el('minh-v').textContent = `${min} m`;
-  all.forEach(m => { m.visible = (m.userData.bucket + 1) * 2 >= min; });
+  const thresholds = [0, 80, 200, 600];
+  el('minh-v').textContent = `${thresholds[min]} m²`;
+  all.forEach(m => { m.visible = m.userData.bucket >= min; });
 });
 
 el('reset').onclick = fitView;
@@ -398,6 +437,14 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
+
+const lr = document.getElementById('legend-rows');
+if (lr) {
+  lr.innerHTML = AREA_CLASSES.map(c =>
+    `<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:11.5px">
+       <span style="width:12px;height:12px;border-radius:3px;background:${c.color}"></span>${c.label}</div>`
+  ).join('');
+}
 
 renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
 </script>
