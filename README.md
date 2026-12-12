@@ -132,7 +132,16 @@ The 2026-12-11 capture used here: Sentinel-2C, 10 m, cloud 5.5%, off-nadir 3.0°
 **Two cautions.**
 
 1. **Licence.** SkyFi delivers under their EULA, which does not grant public redistribution. The imagery is therefore *git-ignored* and never deployed — the public demo runs on the open DEM. If you want a textured public demo, pull the same Sentinel-2 scene from the Copernicus open archive, which is free to redistribute with attribution.
-2. **Green cover from the same capture.** `scripts/greenness.py` computes Excess Green (2G − R − B) over the bbox: **38.7% vegetated**, 61.3% built or bare. It is a proxy, not NDVI — water and vegetation need the NIR band, which is in the multispectral COG but LZW-compressed and needs `imagecodecs` to read.
+2. **Land cover from the same capture.** `scripts/ndvi.py` reads B04/B08 from the multispectral COG and computes true NDVI over the bbox:
+
+   | Class | Share |
+   |---|---|
+   | Vegetation (NDVI > 0.30) | **28.0%** |
+   | Water (NDVI < 0) | **18.5%** |
+   | Bare / built | **53.5%** |
+   | Mean NDVI | 0.179 |
+
+   The map resolves Lake Tana's shoreline, the river corridor through the city, and the vegetated fringe. Requires `imagecodecs` for the LZW-compressed COG. `scripts/greenness.py` is the no-dependency fallback (Excess Green proxy, 38.7% "vegetated" — it cannot separate water, which is why the NDVI figure differs).
 
 3. **10 m cannot measure 6 m buildings.** At a 51° sun a 6 m building casts an 8 m shadow — under one pixel. Shadow heights at this GSD only work for structures above ~25 m (a 20 m shadow is 2 px). For the full city, the sub-metre capture in `docs/imagery-order.md` remains the requirement.
 
