@@ -227,7 +227,7 @@ function terrainHeightAt(x, z) {
   return (h(x0,y0)*(1-tx) + h(x1,y0)*tx)*(1-ty) + (h(x0,y1)*(1-tx) + h(x1,y1)*tx)*ty;
 }
 
-let texture = null, ndviTexture = null, terrainMesh = null;
+let texture = null, ndviTexture = null, terrainMesh = null, HAS_IMAGERY = false;
 
 function buildTerrain() {
   const [w, s, e, n] = TERRAIN.bbox;
@@ -309,6 +309,7 @@ Promise.all([
       texture = loader.load('../data/imagery/bahir-dar-2026-12-11.jpg');
       ndviTexture = loader.load('../data/imagery/ndvi.png');
       if (ndviTexture) ndviTexture.colorSpace = THREE.SRGBColorSpace;
+      HAS_IMAGERY = true;
       el('s-capture').textContent = imagery.datetime.slice(0, 10);
     } else {
       texture = loader.load('../data/basemap.jpg');
@@ -439,6 +440,11 @@ function setupLayers() {
   const buttons = [...document.querySelectorAll('#layers button')];
   const mat = terrainMesh && terrainMesh.material;
   if (!mat || !texture) { document.getElementById('layers').style.display = 'none'; return; }
+  if (!HAS_IMAGERY) {
+    // only the OSM basemap is available: satellite and NDVI would be blank
+    const bar = document.getElementById('layers');
+    bar.style.display = 'none';
+  }
   buttons.forEach(btn => btn.addEventListener('click', () => {
     buttons.forEach(b => b.classList.toggle('on', b === btn));
     const layer = btn.dataset.layer;
