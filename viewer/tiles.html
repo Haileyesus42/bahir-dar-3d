@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bahir Dar — 3D Tiles (independent loader)</title>
+<style>
+  :root{--bg:#080d14;--line:#263746;--text:#ecf4fa;--muted:#9baebf;--accent:#72f4cb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+  #hud{position:fixed;top:18px;left:18px;z-index:5;background:rgba(14,22,32,.9);border:1px solid var(--line);border-radius:12px;padding:16px 18px;max-width:320px;backdrop-filter:blur(8px)}
+  #hud .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+  #hud h1{font-size:18px;margin:0 0 6px}
+  #hud p{margin:0 0 10px;color:var(--muted);font-size:12.5px}
+  #hud .stat{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:7px;margin-top:7px;font-size:12px}
+  #hud .stat span:last-child{font-family:var(--mono);color:var(--accent)}
+  #back{position:fixed;bottom:18px;left:18px;background:rgba(14,22,32,.9);border:1px solid var(--line);border-radius:8px;padding:9px 13px;color:var(--text);text-decoration:none;font-size:12.5px}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="eyebrow">3D Tiles · independent loader</div>
+  <h1>Bahir Dar tileset</h1>
+  <p>Reads <code>tileset.json</code>, loads every tile, and renders it without Cesium — a check that the export is self-consistent.</p>
+  <div class="stat"><span>Tiles loaded</span><span id="s-tiles">0</span></div>
+  <div class="stat"><span>Triangles</span><span id="s-tris">—</span></div>
+</div>
+<a id="back" href="./">← City model</a>
+
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#080d14');
+scene.fog = new THREE.Fog('#080d14', 4000, 12000);
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 60000);
+camera.position.set(1800, 2200, 3000);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x18242f, 1.1));
+const sun = new THREE.DirectionalLight(0xfff2dc, 1.9);
+sun.position.set(-1500, 2600, 1200);
+scene.add(sun);
+
+const loader = new GLTFLoader();
+const tiles = [];
+let tris = 0;
+
+const tileset = await (await fetch('../data/tiles/tileset.json')).json();
+const children = tileset.root.children || [];
+
+await Promise.all(children.map(async child => {
+  const uri = '../data/tiles/' + child.content.uri;
+  const gltf = await loader.loadAsync(uri);
+  gltf.scene.traverse(o => {
+    if (o.isMesh && o.geometry.index) tris += o.geometry.index.count / 3;
+    else if (o.isMesh) tris += o.geometry.attributes.position.count / 3;
+  });
+  scene.add(gltf.scene);
+  tiles.push(gltf.scene);
+}));
+
+document.getElementById('s-tiles').textContent = tiles.length;
+document.getElementById('s-tris').textContent = Math.round(tris).toLocaleString();
+
+const box = new THREE.Box3();
+tiles.forEach(t => box.expandByObject(t));
+const c = box.getCenter(new THREE.Vector3());
+const size = box.getSize(new THREE.Vector3());
+const r = Math.min(Math.max(size.x, size.z) * 0.42, 2600);
+controls.target.copy(c);
+camera.position.set(c.x + r * 0.3, c.y + r * 0.75, c.z + r * 0.95);
+controls.update();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

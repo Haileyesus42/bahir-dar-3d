@@ -55,10 +55,11 @@ python3 scripts/fetch_osm.py        # OSM tiles → data/raw (slow: OSM rate lim
 python3 scripts/build_geojson.py    # data/raw → data/buildings_osm.geojson
 python3 scripts/merge_footprints.py # + Microsoft footprints → data/buildings.geojson
 python3 scripts/fetch_dem.py        # terrain → data/terrain.json
-python3 scripts/export_3dtiles.py   # → data/tiles/city.glb + tileset.json
+python3 scripts/export_3dtiles.py   # → data/tiles/tileset.json + 133 tile GLBs
 python3 -m http.server 8000
 # Three.js  http://localhost:8000/viewer/
-# Cesium    http://localhost:8000/viewer/cesium.html
+# Tiles      http://localhost:8000/viewer/tiles.html   (independent 3D Tiles loader)
+# Cesium     http://localhost:8000/viewer/cesium.html  (experimental)
 ```
 
 Shadow heights are a separate, capture-dependent step:
@@ -82,8 +83,8 @@ Drag to orbit, scroll to zoom, right-drag to pan. The slider hides every buildin
 | Terrain | Copernicus/SRTM-derived DEM, 192×192 over the bbox (~40 m), sampled per building |
 | Heights | Estimated (6.4 m default) except 12 mapped in OSM; the HUD reports the split |
 | Coverage | 11,410 buildings, 2.32 km² of footprints, 8 km × 8 km bbox |
-| 3D Tiles | Single-tile tileset (184,743 triangles, 13 MB GLB); tiling strategy described below |
-| Cesium view | Tileset loads and the camera positions correctly; visual confirmation still pending in a real browser |
+| 3D Tiles | 133 tiles (4×4 km grid cells), 184,743 triangles, 13.4 MB total |
+| Cesium view | Tileset loads and the camera positions correctly, but the headless render never composited the geometry — **not visually confirmed**. Use `viewer/tiles.html` for the verified path. |
 
 These are deliberate. Each has a known fix in the roadmap.
 

@@ -96,11 +96,71 @@ def main() -> None:
     sample = terrain_sampler()
     base_alt = 1800.0
 
-    pos: list[float] = []
-    nrm: list[float] = []
-    tri = 0
+    pts_all = [local(c[0], c[1]) for f in gj["features"] for c in f["geometry"]["coordinates"][0]]
+    xs_all = [p[0] for p in pts_all]
+    zs_all = [p[1] for p in pts_all]
+    w, e = min(xs_all), max(xs_all)
+    s_, n_ = min(zs_all), max(zs_all)
+    SIZE = 16  # 4x4 grid
 
+    cells: dict[tuple[int, int], list] = {}
     for f in gj["features"]:
+        ring = f["geometry"]["coordinates"][0]
+        lon, lat = ring[0]
+        x, z = local(lon, lat)
+        ix = min(SIZE - 1, max(0, int((x - w) / (e - w) * SIZE)))
+        iz = min(SIZE - 1, max(0, int((z - s_) / (n_ - s_) * SIZE)))
+        cells.setdefault((ix, iz), []).append(f)
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    children = []
+    total_tris = 0
+
+    for (ix, iz), feats in sorted(cells.items()):
+        pos, nrm, tri = build_geometry(feats, sample, base_alt)
+
+        bin_pos = struct.pack(f"<{len(pos)}f", *pos)
+        bin_nrm = struct.pack(f"<{len(nrm)}f", *nrm)
+        blob = bin_pos + bin_nrm
+        blob += b"\x00" * ((4 - len(blob) % 4) % 4)
+
+        xs, ys, zs = pos[0::3], pos[1::3], pos[2::3]
+        bmin = [min(xs), min(ys), min(zs)]
+        bmax = [max(xs), max(ys), max(zs)]
+        gltf = build_gltf(bin_pos, len(bin_nrm), len(pos) // 3, bmin, bmax, len(blob))
+        glb = pack_glb(gltf, blob)
+
+        name = f"tile_{ix}_{iz}.glb"
+        (OUT / name).write_bytes(glb)
+        total_tris += tri
+
+        cx, cy, cz = [(bmin[i] + bmax[i]) / 2 for i in range(3)]
+        hx, hy, hz = [(bmax[i] - bmin[i]) / 2 for i in range(3)]
+        children.append({
+            "boundingVolume": {"box": [cx, cy, cz, hx, 0, 0, 0, hy, 0, 0, 0, hz]},
+            "geometricError": 0,
+            "content": {"uri": name},
+        })
+
+    root_radius = max(abs(v) for v in [w, e, s_, n_]) + 500
+    tileset = {
+        "asset": {"version": "1.0", "generator": "bahir-dar-3d"},
+        "geometricError": 512,
+        "root": {
+            "transform": enu_to_ecef_matrix(CENTER[0], CENTER[1], base_alt),
+            "boundingVolume": {"box": [0, 150, 0, root_radius, 0, 0, 0, 400, 0, 0, 0, root_radius]},
+            "geometricError": 512,
+            "refine": "ADD",
+            "children": children,
+        },
+    }
+    (OUT / "tileset.json").write_text(json.dumps(tileset, indent=1))
+    print(f"{len(children)} tiles, {total_tris:,} triangles → {OUT.relative_to(ROOT)}")
+
+
+def build_geometry(feats, sample, base_alt):
+    pos, nrm, tri = [], [], 0
+    for f in feats:
         ring = f["geometry"]["coordinates"][0]
         if len(ring) < 4:
             continue
@@ -109,13 +169,9 @@ def main() -> None:
             continue
         cx = sum(p[0] for p in pts) / len(pts)
         cz = sum(p[1] for p in pts) / len(pts)
-        ground = sample(
-            CENTER[0] + cx / M_LON,
-            CENTER[1] + cz / M_LAT,
-        ) - base_alt
+        ground = sample(CENTER[0] + cx / M_LON, CENTER[1] + cz / M_LAT) - base_alt
         h = height_of(f["properties"])
 
-        # walls
         for i in range(len(pts)):
             x1, z1 = pts[i]
             x2, z2 = pts[(i + 1) % len(pts)]
@@ -131,7 +187,6 @@ def main() -> None:
                     pos.extend(v[k]); nrm.extend((nx, 0.0, nz))
                 tri += 1
 
-        # roof: fan around the centroid (fine for convex-ish footprints)
         for i in range(len(pts)):
             x1, z1 = pts[i]
             x2, z2 = pts[(i + 1) % len(pts)]
@@ -139,82 +194,47 @@ def main() -> None:
                 pos.extend((x, ground + h, z)); nrm.extend((0.0, 1.0, 0.0))
             tri += 1
 
-    bin_pos = struct.pack(f"<{len(pos)}f", *pos)
-    bin_nrm = struct.pack(f"<{len(nrm)}f", *nrm)
-    bin_len = len(bin_pos) + len(bin_nrm)
-    while bin_len % 4:
-        bin_len += 1
-    bin_blob = bin_pos + bin_nrm
-    bin_blob += b"\x00" * (bin_len - len(bin_blob))
+    return pos, nrm, tri
 
-    xs, ys, zs = pos[0::3], pos[1::3], pos[2::3]
-    box_min = [min(xs), min(ys), min(zs)]
-    box_max = [max(xs), max(ys), max(zs)]
 
-    gltf = {
+def build_gltf(bin_pos, nrm_bytes, nverts, bmin, bmax, bin_len):
+    return {
         "asset": {"version": "2.0", "generator": "bahir-dar-3d"},
         "scene": 0,
         "scenes": [{"nodes": [0]}],
         "nodes": [{"mesh": 0}],
         "meshes": [{"primitives": [{
             "attributes": {"POSITION": 0, "NORMAL": 1},
-            "material": 0,
-            "mode": 4,
+            "material": 0, "mode": 4,
         }]}],
         "materials": [{
             "pbrMetallicRoughness": {
                 "baseColorFactor": [0.45, 0.95, 0.80, 1.0],
-                "metallicFactor": 0.05,
-                "roughnessFactor": 0.85,
+                "metallicFactor": 0.05, "roughnessFactor": 0.85,
             },
             "doubleSided": True,
         }],
         "buffers": [{"byteLength": bin_len}],
         "bufferViews": [
             {"buffer": 0, "byteOffset": 0, "byteLength": len(bin_pos), "target": 34962},
-            {"buffer": 0, "byteOffset": len(bin_pos), "byteLength": len(bin_nrm), "target": 34962},
+            {"buffer": 0, "byteOffset": len(bin_pos), "byteLength": nrm_bytes, "target": 34962},
         ],
         "accessors": [
-            {"bufferView": 0, "componentType": 5126, "count": len(pos) // 3, "type": "VEC3",
-             "min": box_min, "max": box_max},
-            {"bufferView": 1, "componentType": 5126, "count": len(nrm) // 3, "type": "VEC3"},
+            {"bufferView": 0, "componentType": 5126, "count": nverts, "type": "VEC3",
+             "min": bmin, "max": bmax},
+            {"bufferView": 1, "componentType": 5126, "count": nverts, "type": "VEC3"},
         ],
     }
 
-    json_blob = json.dumps(gltf, separators=(",", ":")).encode()
-    while len(json_blob) % 4:
-        json_blob += b" "
-    total = 12 + 8 + len(json_blob) + 8 + len(bin_blob)
-    glb = struct.pack("<III", 0x46546C67, 2, total)
-    glb += struct.pack("<II", len(json_blob), 0x4E4F534A) + json_blob
-    glb += struct.pack("<II", len(bin_blob), 0x004E4942) + bin_blob
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "city.glb").write_bytes(glb)
-
-    radius = 0.0
-    for x, y, z in zip(xs, ys, zs):
-        radius = max(radius, math.hypot(x, y, z))
-
-    tileset = {
-        "asset": {"version": "1.0", "generator": "bahir-dar-3d"},
-        "geometricError": 0.0,
-        "root": {
-            "transform": enu_to_ecef_matrix(CENTER[0], CENTER[1], base_alt),
-            "boundingVolume": {
-                "box": [(box_min[0] + box_max[0]) / 2, (box_min[1] + box_max[1]) / 2,
-                        (box_min[2] + box_max[2]) / 2,
-                        radius, 0, 0,
-                        0, radius, 0,
-                        0, 0, radius],
-            },
-            "geometricError": 0.0,
-            "refine": "ADD",
-            "content": {"uri": "city.glb"},
-        },
-    }
-    (OUT / "tileset.json").write_text(json.dumps(tileset, indent=1))
-    print(f"{tri:,} triangles, {len(glb)/1e6:.1f} MB GLB → {OUT.relative_to(ROOT)}")
+def pack_glb(gltf, blob):
+    jb = json.dumps(gltf, separators=(",", ":")).encode()
+    jb += b" " * ((4 - len(jb) % 4) % 4)
+    total = 12 + 8 + len(jb) + 8 + len(blob)
+    out = struct.pack("<III", 0x46546C67, 2, total)
+    out += struct.pack("<II", len(jb), 0x4E4F534A) + jb
+    out += struct.pack("<II", len(blob), 0x004E4942) + blob
+    return out
 
 
 if __name__ == "__main__":
