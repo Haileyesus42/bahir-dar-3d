@@ -147,7 +147,8 @@ def main() -> int:
         ring = f["geometry"]["coordinates"][0]
         pts = [[round((x - origin[0]) / step), round((y - origin[1]) / step)] for x, y in ring]
         h = f["properties"].get("height") or DEFAULT_H
-        rows.append([round(float(h), 1), srcs.index(f["properties"].get("source", "osm")), pts])
+        mapped = 1 if f["properties"].get("height_source") == "osm" else 0
+        rows.append([round(float(h), 1), srcs.index(f["properties"].get("source", "osm")), pts, mapped])
     (ROOT / "data" / "buildings.json").write_text(json.dumps({
         "origin": origin, "step": step, "sources": srcs, "features": rows,
     }, separators=(",", ":")))
