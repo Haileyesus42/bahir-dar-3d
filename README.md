@@ -78,6 +78,14 @@ The viewer must be served over HTTP — opening the HTML from the filesystem wil
 
 Drag to orbit, scroll to zoom, right-drag to pan. The slider hides every building below a height threshold — the quickest way to spot the city's vertical structure (and its errors). *Auto-rotate* for a hands-off view.
 
+## Coverage gap
+
+![Footprints over the 2026-12-11 capture](docs/coverage-check.jpg)
+
+The red outlines are all 11,410 footprints, drawn over the capture. They cover the western and central city; **the eastern districts — clearly built-up in the imagery — have almost none.** Neither OpenStreetMap nor Microsoft's GlobalMLBuildingFootprints has mapped them.
+
+This is the honest limit of the model: 11,410 buildings is the count of what exists in open data, not the count of what exists in Bahir Dar. Filling that gap needs a footprint source with denser Ethiopian coverage (Google Open Buildings is the usual candidate) or manual digitisation.
+
 ## Status and limits
 
 | | |
