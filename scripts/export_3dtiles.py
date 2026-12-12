@@ -120,14 +120,13 @@ def main() -> None:
         pos, nrm, tri = build_geometry(feats, sample, base_alt)
 
         bin_pos = struct.pack(f"<{len(pos)}f", *pos)
-        bin_nrm = struct.pack(f"<{len(nrm)}f", *nrm)
-        blob = bin_pos + bin_nrm
+        blob = bin_pos
         blob += b"\x00" * ((4 - len(blob) % 4) % 4)
 
         xs, ys, zs = pos[0::3], pos[1::3], pos[2::3]
         bmin = [min(xs), min(ys), min(zs)]
         bmax = [max(xs), max(ys), max(zs)]
-        gltf = build_gltf(bin_pos, len(bin_nrm), len(pos) // 3, bmin, bmax, len(blob))
+        gltf = build_gltf(bin_pos, 0, len(pos) // 3, bmin, bmax, len(blob))
         glb = pack_glb(gltf, blob)
 
         name = f"tile_{ix}_{iz}.glb"
@@ -158,14 +157,40 @@ def main() -> None:
     print(f"{len(children)} tiles, {total_tris:,} triangles → {OUT.relative_to(ROOT)}")
 
 
+def simplify(pts, tol=1.2):
+    """Drop points that sit within tol of the line between their neighbours."""
+    if len(pts) < 5:
+        return pts
+    out = [pts[0]]
+    for i in range(1, len(pts) - 1):
+        ax, az = out[-1]
+        bx, bz = pts[i]
+        cx, cz = pts[i + 1]
+        # perpendicular distance from b to the a→c segment
+        dx, dz = cx - ax, cz - az
+        L = math.hypot(dx, dz) or 1e-6
+        d = abs((bx - ax) * dz - (bz - az) * dx) / L
+        if d > tol:
+            out.append((bx, bz))
+    out.append(pts[-1])
+    return out
+
+
+def poly_area(pts):
+    s = 0.0
+    for i in range(len(pts) - 1):
+        s += pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1]
+    return abs(s) / 2
+
+
 def build_geometry(feats, sample, base_alt):
     pos, nrm, tri = [], [], 0
     for f in feats:
         ring = f["geometry"]["coordinates"][0]
         if len(ring) < 4:
             continue
-        pts = [local(lon, lat) for lon, lat in ring[:-1]]
-        if len(pts) < 3:
+        pts = simplify([local(lon, lat) for lon, lat in ring[:-1]])
+        if len(pts) < 3 or poly_area(pts) < 25:      # skip sheds and detection noise
             continue
         cx = sum(p[0] for p in pts) / len(pts)
         cz = sum(p[1] for p in pts) / len(pts)
@@ -184,14 +209,14 @@ def build_geometry(feats, sample, base_alt):
             v = [(x1, y0, z1), (x2, y0, z2), (x2, y1, z2), (x1, y1, z1)]
             for a, b, c in ((0, 1, 2), (0, 2, 3)):
                 for k in (a, b, c):
-                    pos.extend(v[k]); nrm.extend((nx, 0.0, nz))
+                    pos.extend(v[k])
                 tri += 1
 
         for i in range(len(pts)):
             x1, z1 = pts[i]
             x2, z2 = pts[(i + 1) % len(pts)]
             for x, z in ((cx, cz), (x1, z1), (x2, z2)):
-                pos.extend((x, ground + h, z)); nrm.extend((0.0, 1.0, 0.0))
+                pos.extend((x, ground + h, z))
             tri += 1
 
     return pos, nrm, tri
@@ -204,25 +229,23 @@ def build_gltf(bin_pos, nrm_bytes, nverts, bmin, bmax, bin_len):
         "scenes": [{"nodes": [0]}],
         "nodes": [{"mesh": 0}],
         "meshes": [{"primitives": [{
-            "attributes": {"POSITION": 0, "NORMAL": 1},
+            "attributes": {"POSITION": 0},
             "material": 0, "mode": 4,
         }]}],
+        "extensionsUsed": ["KHR_materials_unlit"],
         "materials": [{
-            "pbrMetallicRoughness": {
-                "baseColorFactor": [0.45, 0.95, 0.80, 1.0],
-                "metallicFactor": 0.05, "roughnessFactor": 0.85,
-            },
+            "pbrMetallicRoughness": {"baseColorFactor": [0.55, 0.74, 0.82, 1.0]},
+            "extensions": {"KHR_materials_unlit": {}},
             "doubleSided": True,
         }],
         "buffers": [{"byteLength": bin_len}],
         "bufferViews": [
             {"buffer": 0, "byteOffset": 0, "byteLength": len(bin_pos), "target": 34962},
-            {"buffer": 0, "byteOffset": len(bin_pos), "byteLength": nrm_bytes, "target": 34962},
         ],
         "accessors": [
             {"bufferView": 0, "componentType": 5126, "count": nverts, "type": "VEC3",
              "min": bmin, "max": bmax},
-            {"bufferView": 1, "componentType": 5126, "count": nverts, "type": "VEC3"},
+
         ],
     }
 

@@ -48,7 +48,7 @@ OSM API (tiled, 50k-node limit)      Microsoft GlobalMLBuildingFootprints
 - **Height exaggeration ×1 / ×2 / ×3** is a display control, not data: at 1:1 a 4.6 m house is a few pixels at city scale. The HUD shows the current factor, and the default adapts to the ground — ×2 over the light OSM basemap, ×3 over the darker satellite capture.
 - Geometry is merged into height buckets (one mesh per 2 m band) instead of one mesh per building — a few hundred draw calls collapse to a handful, which is what keeps 11k+ buildings interactive.
 - Every building is placed on sampled Copernicus terrain rather than y = 0, so hillside buildings sit where they belong.
-- The same geometry is exported to a 3D Tiles tileset (glTF 2.0) for Cesium, proving the city-scale delivery path.
+- The same geometry is exported to a 3D Tiles tileset (glTF 2.0, unlit material, rings simplified at 1.2 m) — 212 tiles, 1.3 M triangles, 46 MB. At 12 bytes per vertex that size is geometric, not wasteful; the next step is `KHR_mesh_quantization` (int16 positions per tile), which would roughly halve it.
 
 ## Run it
 
@@ -94,8 +94,8 @@ Remaining gaps are now sparse and local — a few blocks where even Google's mod
 | Terrain | Copernicus/SRTM-derived DEM, 192×192 over the bbox (~40 m), sampled per building |
 | Heights | Estimated (6.4 m default) except 12 mapped in OSM; the HUD reports the split |
 | Coverage | 11,410 buildings, 2.32 km² of footprints, 8 km × 8 km bbox |
-| 3D Tiles | 133 tiles (4×4 km grid cells), 184,743 triangles, 13.4 MB total |
-| 3D Tiles check | `viewer/tiles.html` loads the tileset and reports 133 tiles / 184,743 triangles. The Cesium page was removed — it loaded the tileset but never rendered it, and an unverified page in a portfolio is worse than none. |
+| 3D Tiles | 212 tiles covering all 94,406 footprints · 1,314,964 triangles · 46 MB total |
+| 3D Tiles check | `viewer/tiles.html` loads the tileset and reports 212 tiles / 1,314,964 triangles. The Cesium page was removed — it loaded the tileset but never rendered it, and an unverified page in a portfolio is worse than none. |
 
 These are deliberate. Each has a known fix in the roadmap.
 
