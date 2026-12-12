@@ -132,7 +132,9 @@ The 2026-12-11 capture used here: Sentinel-2C, 10 m, cloud 5.5%, off-nadir 3.0°
 **Two cautions.**
 
 1. **Licence.** SkyFi delivers under their EULA, which does not grant public redistribution. The imagery is therefore *git-ignored* and never deployed — the public demo runs on the open DEM. If you want a textured public demo, pull the same Sentinel-2 scene from the Copernicus open archive, which is free to redistribute with attribution.
-2. **10 m cannot measure 6 m buildings.** At a 51° sun a 6 m building casts an 8 m shadow — under one pixel. Shadow heights at this GSD only work for structures above ~25 m (a 20 m shadow is 2 px). For the full city, the sub-metre capture in `docs/imagery-order.md` remains the requirement.
+2. **Green cover from the same capture.** `scripts/greenness.py` computes Excess Green (2G − R − B) over the bbox: **38.7% vegetated**, 61.3% built or bare. It is a proxy, not NDVI — water and vegetation need the NIR band, which is in the multispectral COG but LZW-compressed and needs `imagecodecs` to read.
+
+3. **10 m cannot measure 6 m buildings.** At a 51° sun a 6 m building casts an 8 m shadow — under one pixel. Shadow heights at this GSD only work for structures above ~25 m (a 20 m shadow is 2 px). For the full city, the sub-metre capture in `docs/imagery-order.md` remains the requirement.
 
 ## Data and licensing
 
