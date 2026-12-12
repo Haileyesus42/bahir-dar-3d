@@ -47,6 +47,7 @@
   <div class="stat"><span>Buildings</span><span id="s-count">—</span></div>
   <div class="stat"><span>Mapped heights</span><span id="s-mapped">—</span></div>
   <div class="stat"><span>Footprint area</span><span id="s-area">—</span></div>
+  <div class="stat"><span>Triangles</span><span id="s-tris">—</span></div>
   <div class="stat"><span>Tallest</span><span id="s-tall">—</span></div>
   <div class="stat"><span>Terrain</span><span id="s-elev">—</span></div>
   <div class="stat"><span>Imagery</span><span id="s-capture">—</span></div>
@@ -58,6 +59,7 @@
   <div class="row">
     <button id="reset">Reset view</button>
     <button id="rot">Auto-rotate</button>
+    <button id="topview">Top view</button>
   </div>
   <div class="row" id="exag">
     <span style="font-size:12px;color:var(--muted);align-self:center">Height ×</span>
@@ -380,7 +382,7 @@ function buildCity(k) {
   all.length = 0;
   groups.clear();
 
-  let mapped = 0, areaSum = 0, tallest = 0, kept = 0;
+  let mapped = 0, areaSum = 0, tallest = 0, kept = 0, tris = 0;
   for (const f of FEATURES) {
     const built = extrude(f, k);
     if (!built) continue;
@@ -405,9 +407,11 @@ function buildCity(k) {
     mesh.userData.bucket = cls;
     cityGroup.add(mesh);
     all.push(mesh);
+    tris += count / 3;
   }
 
-  CITY_STATS = { kept, mapped, areaSum, tallest };
+  CITY_STATS = { kept, mapped, areaSum, tallest, tris };
+  el('s-tris').textContent = Math.round(tris).toLocaleString();
   el('s-exag').textContent = '×' + k;
   el('s-count').textContent = kept.toLocaleString();
   el('s-mapped').textContent = `${mapped.toLocaleString()} (${Math.round(mapped / Math.max(1, kept) * 100)}%)`;
@@ -483,6 +487,16 @@ el('minh').addEventListener('input', e => {
 });
 
 el('reset').onclick = fitView;
+el('topview').onclick = () => {
+  const box = new THREE.Box3();
+  all.forEach(m => { m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox); });
+  const c = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  const r = Math.max(size.x, size.z) * 0.62;
+  controls.target.set(c.x, c.y, c.z);
+  camera.position.set(c.x, c.y + r * 1.9, c.z + 1);
+  controls.update();
+};
 el('rot').onclick = () => { controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = 0.55; };
 
 addEventListener('resize', () => {
