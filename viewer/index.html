@@ -48,6 +48,7 @@
   <div class="stat"><span>Footprint area</span><span id="s-area">—</span></div>
   <div class="stat"><span>Tallest</span><span id="s-tall">—</span></div>
   <div class="stat"><span>Terrain</span><span id="s-elev">—</span></div>
+  <div class="stat"><span>Imagery</span><span id="s-capture">—</span></div>
 </div>
 
 <div id="controls" class="panel">
@@ -149,7 +150,7 @@ const colorFor = h => {
 function extrude(feature) {
   const ring = feature.geometry.coordinates[0];
   if (!ring || ring.length < 4) return null;
-  const pts = ring.map(([lon, lat]) => { const [x, z] = toXY(lon, lat); return new THREE.Vector2(x, -z); });
+  const pts = ring.map(([lon, lat]) => { const [x, z] = toXY(lon, lat); return new THREE.Vector2(x, z); });
   if (pts.length > 3 && pts[0].distanceTo(pts[pts.length - 1]) < 0.01) pts.pop();
   if (pts.length < 3) return null;
 
@@ -186,6 +187,8 @@ function terrainHeightAt(x, z) {
   return (h(x0,y0)*(1-tx) + h(x1,y0)*tx)*(1-ty) + (h(x0,y1)*(1-tx) + h(x1,y1)*tx)*ty;
 }
 
+let texture = null;
+
 function buildTerrain() {
   const [w, s, e, n] = TERRAIN.bbox;
   const W = TERRAIN.width, H = TERRAIN.height;
@@ -214,9 +217,27 @@ function buildTerrain() {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (IMAGERY) {
+    const [iw, is, ie, inor] = IMAGERY.bbox;
+    const uv = new Float32Array(W * H * 2);
+    for (let j = 0; j < H; j++) {
+      const lat = n - (n - s) * j / (H - 1);
+      for (let i = 0; i < W; i++) {
+        const lon = w + (e - w) * i / (W - 1);
+        const k = (j * W + i) * 2;
+        uv[k] = (lon - iw) / (ie - iw);
+        uv[k + 1] = 1 - (inor - lat) / (inor - is);
+      }
+    }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
   g.setIndex(idx);
   g.computeVertexNormals();
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: false });
+  const m = new THREE.MeshStandardMaterial({
+    vertexColors: !IMAGERY,
+    map: texture || null,
+    roughness: 1, metalness: 0, flatShading: false,
+  });
   const mesh = new THREE.Mesh(g, m);
   mesh.position.y = -1.2;
   scene.add(mesh);
@@ -226,9 +247,19 @@ function buildTerrain() {
 const groups = new Map();   // height bucket -> array of geometries (for the filter)
 let all = [];
 
+let IMAGERY = null;
+
 Promise.all([
-  fetch('../data/terrain.json').then(r => r.ok ? r.json() : null).catch(() => null)
-]).then(([terrain]) => {
+  fetch('../data/terrain.json').then(r => r.ok ? r.json() : null).catch(() => null),
+  fetch('../data/imagery/imagery.json').then(r => r.ok ? r.json() : null).catch(() => null),
+]).then(([terrain, imagery]) => {
+  IMAGERY = imagery;
+  if (imagery) {
+    texture = new THREE.TextureLoader().load('../data/imagery/bahir-dar-2026-12-11.jpg');
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 8;
+    el('s-capture').textContent = imagery.datetime.slice(0, 10);
+  }
   if (terrain) {
     TERRAIN = terrain;
     buildTerrain();
@@ -255,7 +286,7 @@ Promise.all([
       groups.get(bucket).push(built.geo);
     }
 
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.06, flatShading: false });
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.06, flatShading: false, side: THREE.DoubleSide });
 
     for (const [bucket, geos] of groups) {
       const merged = mergeGeometries(geos);

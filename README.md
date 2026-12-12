@@ -119,6 +119,21 @@ PASS
 
 What is missing is the input: one high-resolution capture with a known timestamp, and a shadow mask (segmentation). SkyFi imagery already used for the Durban solar work is the obvious source. Once that exists, the city's 11k estimated heights can be replaced with measured ones, validated against the 12 OSM-tagged buildings.
 
+## Imagery (local only)
+
+`scripts/prepare_imagery.py` takes a delivered SkyFi/Sentinel-2 scene (STAC metadata + view-ready GeoTIFF), crops it to the model bbox, and writes a texture the viewer drapes over the terrain — buildings then sit on the real city instead of a grey DEM.
+
+```bash
+python3 scripts/prepare_imagery.py ~/Downloads/SkyFi_<order>/   # unzipped delivery folder
+```
+
+The 2026-12-11 capture used here: Sentinel-2C, 10 m, cloud 5.5%, off-nadir 3.0°, **sun elevation 51.1°**, azimuth 151.7°.
+
+**Two cautions.**
+
+1. **Licence.** SkyFi delivers under their EULA, which does not grant public redistribution. The imagery is therefore *git-ignored* and never deployed — the public demo runs on the open DEM. If you want a textured public demo, pull the same Sentinel-2 scene from the Copernicus open archive, which is free to redistribute with attribution.
+2. **10 m cannot measure 6 m buildings.** At a 51° sun a 6 m building casts an 8 m shadow — under one pixel. Shadow heights at this GSD only work for structures above ~25 m (a 20 m shadow is 2 px). For the full city, the sub-metre capture in `docs/imagery-order.md` remains the requirement.
+
 ## Data and licensing
 
 - Building footprints: **© OpenStreetMap contributors**, [ODbL](https://www.openstreetmap.org/copyright), plus **Microsoft GlobalMLBuildingFootprints** (CDLA-Permissive-2.0). Attribution is rendered in the viewer and must stay if you reuse this.
