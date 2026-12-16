@@ -3,83 +3,75 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bahir Dar in 3D — LOD1 city model</title>
+<title>Bahir Dar in 3D — dark mode</title>
 <style>
-  :root{--bg:#080d14;--surface:#0e1620;--line:#263746;--text:#ecf4fa;--muted:#9baebf;--accent:#72f4cb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+  :root{--bg:#050a14;--surface:#0b1322;--line:#1d2f45;--text:#e7f2fb;--muted:#8ba0b6;--accent:#00f2fe;--amber:#ffb703;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
   #scene{position:fixed;inset:0}
-  .panel{position:fixed;background:rgba(14,22,32,.88);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px)}
-  #hud{top:20px;left:20px;padding:18px 20px;max-width:330px}
-  #hud .eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
-  #hud h1{font-size:20px;margin:0 0 4px;letter-spacing:-.02em}
-  #hud p{margin:0 0 14px;color:var(--muted);font-size:12.5px}
-  .stat{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--line);font-size:12.5px}
+  .panel{position:fixed;background:rgba(8,14,24,.86);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(8px)}
+  #hud{top:18px;left:18px;padding:16px 18px;max-width:330px;transition:opacity .35s, transform .35s}
+  #hud .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+  #hud h1{font-size:19px;margin:0 0 4px;letter-spacing:-.02em}
+  #hud p{margin:0 0 12px;color:var(--muted);font-size:12px}
+  .stat{display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--line);font-size:12px}
   .stat span:first-child{color:var(--muted)}
   .stat span:last-child{font-family:var(--mono);color:var(--accent)}
-  #controls{bottom:20px;left:20px;padding:14px 18px;display:flex;flex-direction:column;gap:10px;width:290px}
-  #controls label{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:10px;align-items:center}
-  input[type=range]{width:150px;accent-color:#72f4cb}
-  .row{display:flex;gap:8px;flex-wrap:wrap}
-  button{background:#14232e;border:1px solid #293e4c;color:var(--text);border-radius:7px;padding:7px 11px;font-size:12px;cursor:pointer}
+  #controls{bottom:18px;left:18px;padding:13px 16px;display:flex;flex-direction:column;gap:9px;width:300px;transition:opacity .35s, transform .35s}
+  #controls label{font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:10px;align-items:center}
+  input[type=range]{width:150px;accent-color:#00f2fe}
+  .row{display:flex;gap:7px;flex-wrap:wrap}
+  button{background:#0d1a2c;border:1px solid #1f3448;color:var(--text);border-radius:7px;padding:6px 10px;font-size:11.5px;cursor:pointer}
   button:hover{border-color:var(--accent);color:var(--accent)}
-  button.on{border-color:var(--accent);color:var(--accent);background:#12303a}
-  #legend{position:fixed;bottom:20px;right:20px;padding:12px 14px;font-size:11.5px;color:var(--muted)}
-  #legend .bar{height:8px;border-radius:4px;margin:8px 0 6px;background:linear-gradient(90deg,#2b6cb0,#38b2ac,#72f4cb,#f6e05e,#f56565)}
-  #legend .ends{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px}
-  #credit{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);font-size:11px;color:#6c7c8c}
-  #credit a{color:#8fa4b8}
-  #loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:5;transition:opacity .4s}
+  button.on{border-color:var(--accent);color:var(--accent);background:#0a2230}
+  #legend{bottom:18px;right:18px;padding:10px 13px;font-size:11px;color:var(--muted);transition:opacity .35s}
+  #legend .sw{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+  #credit{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);font-size:10.5px;color:#54677c;transition:opacity .35s}
+  #loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:9;transition:opacity .5s}
   #loading.hide{opacity:0;pointer-events:none}
-  #loading div{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.1em}
-  @media(max-width:720px){#hud{left:10px;top:10px;right:10px;max-width:none}#controls{display:none}#legend{display:none}#credit{font-size:10px}}
+  #loading div{font-family:var(--mono);font-size:11.5px;color:var(--accent);letter-spacing:.12em}
+  body.cinema #hud, body.cinema #controls, body.cinema #legend, body.cinema #credit{opacity:0;pointer-events:none}
+  body.cinema #hud{transform:translateY(-8px)}
+  @media(max-width:720px){#hud{left:10px;top:10px;right:10px;max-width:none}#controls{width:auto;right:10px;left:10px;bottom:10px}#legend{display:none}#credit{display:none}}
 </style>
 </head>
 <body>
 <div id="scene"></div>
-
-<div id="loading"><div>BUILDING 3D MODEL…</div></div>
+<div id="loading"><div>BUILDING SKYLINE…</div></div>
 
 <div id="hud" class="panel">
   <div class="eyebrow">Bahir Dar · Ethiopia</div>
   <h1>City model, LOD1</h1>
-  <p>Footprints from OpenStreetMap, Microsoft and Google, extruded to mapped or estimated heights, on Copernicus terrain.</p>
+  <p>Dark-mode city model: procedural skyline, shadows and live traffic.</p>
   <div class="stat"><span>Buildings</span><span id="s-count">—</span></div>
-  <div class="stat"><span>Mapped heights</span><span id="s-mapped">—</span></div>
-  <div class="stat"><span>Footprint area</span><span id="s-area">—</span></div>
   <div class="stat"><span>Triangles</span><span id="s-tris">—</span></div>
-  <div class="stat"><span>Tallest</span><span id="s-tall">—</span></div>
+  <div class="stat"><span>Tallest (true)</span><span id="s-tall">—</span></div>
   <div class="stat"><span>Terrain</span><span id="s-elev">—</span></div>
   <div class="stat"><span>Imagery</span><span id="s-capture">—</span></div>
-  <div class="stat"><span>Height scale</span><span id="s-exag">×2</span></div>
+  <div class="stat"><span>Height ×</span><span id="s-exag">2</span></div>
+  <div class="stat"><span>Press H</span><span>hide UI</span></div>
 </div>
 
 <div id="controls" class="panel">
-  <label>Minimum footprint <input id="minh" type="range" min="0" max="3" value="0" step="1"><b id="minh-v" style="font-family:var(--mono);color:var(--accent)">0 m²</b></label>
+  <label>Height multiplier <input id="mult" type="range" min="1" max="5" value="2" step="0.5"><b id="mult-v" style="font-family:var(--mono);color:var(--accent)">2×</b></label>
   <div class="row">
     <button id="reset">Reset view</button>
     <button id="rot">Auto-rotate</button>
     <button id="topview">Top view</button>
+    <button id="tour">▶ Cinema tour</button>
   </div>
-  <div class="row" id="exag">
-    <span style="font-size:12px;color:var(--muted);align-self:center">Height ×</span>
-    <button data-exag="1">1</button>
-    <button data-exag="2" class="on">2</button>
-    <button data-exag="3">3</button>
-  </div>
-  <div class="row" id="layers">
+  <div class="row" id="layers" style="display:none">
     <button data-layer="sat" class="on">Satellite</button>
     <button data-layer="ndvi">NDVI</button>
-    <button data-layer="terrain">Terrain</button>
+    <button data-layer="base">Basemap</button>
   </div>
 </div>
 
 <div id="legend" class="panel">
-  <div style="margin-bottom:6px">Footprint</div>
+  <div style="margin-bottom:6px">Height</div>
   <div id="legend-rows"></div>
 </div>
-
-<div id="credit">Footprints © OpenStreetMap (ODbL) + Microsoft (CDLA-Permissive-2.0) · terrain: Copernicus DEM / SRTM</div>
+<div id="credit">Footprints © OSM · Microsoft · Google · basemap OSM (ODbL) · terrain Copernicus DEM</div>
 
 <script type="importmap">
 { "imports": {
@@ -92,150 +84,84 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const CENTER = [37.3908, 11.5936];         // Bahir Dar city centre
-const M_PER_DEG_LAT = 110540;
-const M_PER_DEG_LON = 111320 * Math.cos(CENTER[1] * Math.PI / 180);
-const DEFAULT_M = 6.4;                      // two floors, when nothing is mapped
-const FLOOR_M = 3.2;
-
+const CENTER = [37.3908, 11.5936];
+const M_LAT = 110540, M_LON = 111320 * Math.cos(CENTER[1] * Math.PI / 180);
 const el = id => document.getElementById(id);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+/* ---------------- renderer / scene ---------------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.4;
+renderer.shadowMap.enabled = !new URLSearchParams(location.search).has('noshadow');
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 el('scene').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-{
-  const c = document.createElement('canvas');
-  c.width = 2; c.height = 256;
-  const g = c.getContext('2d').createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0.0, '#050a12');
-  g.addColorStop(0.55, '#0a1420');
-  g.addColorStop(0.78, '#16283a');
-  g.addColorStop(1.0, '#25404f');
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 2, 256);
-  const sky = new THREE.CanvasTexture(c);
-  sky.colorSpace = THREE.SRGBColorSpace;
-  scene.background = sky;
-}
-scene.fog = new THREE.Fog('#16283a', 3200, 11000);
+scene.background = new THREE.Color('#050a14');
+scene.fog = new THREE.FogExp2('#050a14', 0.00035);
 
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 20000);
-camera.position.set(520, 430, 720);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 30000);
+camera.position.set(900, 780, 1300);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 30, 0);
 controls.enableDamping = true;
-controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI / 2.05;
-controls.minDistance = 80;
-controls.maxDistance = 6000;
+controls.minDistance = 60;
+controls.maxDistance = 9000;
 
-scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x111a24, 1.25));
-const sun = new THREE.DirectionalLight(0xfff2dc, 2.4);
-sun.position.set(-900, 1400, 700);
+scene.add(new THREE.HemisphereLight(0x9fc4e8, 0x0a1018, 1.35));
+const sun = new THREE.DirectionalLight(0xffd9a0, 3.8);
+sun.position.set(-1800, 1500, 1200);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -2600; sun.shadow.camera.right = 2600;
+sun.shadow.camera.top = 2600; sun.shadow.camera.bottom = -2600;
+sun.shadow.camera.near = 200; sun.shadow.camera.far = 6500;
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 1.2;
 scene.add(sun);
-const fill = new THREE.DirectionalLight(0x6f9fd8, 0.9);
-fill.position.set(1200, 500, -900);
-scene.add(fill);
+const rim = new THREE.DirectionalLight(0x4d8fd6, 1.0);
+rim.position.set(1500, 700, -1200);
+scene.add(rim);
 
-// ground + grid
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(14000, 14000),
-  new THREE.MeshStandardMaterial({ color: '#0c1622', roughness: 1, metalness: 0 })
-);
-ground.rotation.x = -Math.PI / 2;
-ground.position.y = -0.4;
-scene.add(ground);
+/* ---------------- helpers ---------------- */
+const toXY = (lon, lat) => [(lon - CENTER[0]) * M_LON, (lat - CENTER[1]) * M_LAT];
+const hash01 = (x, y, s = 1) => {
+  const n = Math.sin(x * 12.9898 + y * 78.233 + s * 37.719) * 43758.5453;
+  return n - Math.floor(n);
+};
 
-const grid = new THREE.GridHelper(12000, 60, 0x1d3040, 0x152430);
-grid.position.y = -0.3;
-scene.add(grid);
-
-// local metre projection
-const toXY = (lon, lat) => [ (lon - CENTER[0]) * M_PER_DEG_LON, (lat - CENTER[1]) * M_PER_DEG_LAT ];
-
-// Bahir Dar is a low-rise city: most houses are single storey, ~4-5 m.
-// Mapped values always win; otherwise use type and footprint size.
-function heightOf(props) {
-  if (props.height) return Math.max(2.5, Number(props.height));
-  if (props.levels) return Math.max(2.5, Number(props.levels) * FLOOR_M);
-  const t = (props.building || '').toLowerCase();
-  if (['garage', 'garages', 'shed', 'hut', 'kiosk', 'roof', 'carport', 'tent'].includes(t)) return 3;
-  if (['school', 'university', 'hospital', 'industrial', 'warehouse', 'factory', 'hotel', 'commercial'].includes(t)) return 8;
-  if (['apartments', 'office', 'retail'].includes(t)) return 10;
-  const a = props.area || 0;
-  if (a > 2500) return 8.5;     // warehouses, halls, school blocks
-  if (a > 1200) return 6.0;     // multi-room compounds
-  return 4.6;                    // the single-storey majority
-}
-
-// Heights in Bahir Dar are almost all unmapped, so colouring by height paints
-// one colour. Footprint area is measured from the data and carries real signal:
-// small houses, compounds, and the large institutional/industrial sheds.
-const AREA_CLASSES = [
-  { max: 80,  color: '#8fb3ae', label: '< 80 m² · house' },
-  { max: 200, color: '#7b98a8', label: '80–200 m² · compound' },
-  { max: 600, color: '#63798c', label: '200–600 m² · block' },
-  { max: 1e9, color: '#5f8fd0', label: '> 600 m² · hall / industry' },
-];
-const classOf = area => Math.max(0, AREA_CLASSES.findIndex(c => area <= c.max));
-const colorFor = idx => new THREE.Color(AREA_CLASSES[idx].color);
-
-function extrude(feature, k = 1) {
-  const ring = feature.geometry.coordinates[0];
-  if (!ring || ring.length < 4) return null;
-  const pts = ring.map(([lon, lat]) => { const [x, z] = toXY(lon, lat); return new THREE.Vector2(x, z); });
-  if (pts.length > 3 && pts[0].distanceTo(pts[pts.length - 1]) < 0.01) pts.pop();
-  if (pts.length < 3) return null;
-
-  const shape = new THREE.Shape(pts);
-  const area = Math.abs(shape.getPoints().length ? THREE.ShapeUtils.area(pts) : 0);
-  if (area < 4) return null;                        // skip sub-4 m² slivers
-
-  const areaM2 = Math.abs(THREE.ShapeUtils.area(pts));
-  feature.properties.area = areaM2;
-  const h = heightOf(feature.properties) * k;
-  let cx = 0, cz = 0;
-  for (const p of pts) { cx += p.x; cz += p.y; }
-  cx /= pts.length; cz /= pts.length;
-  const ground = TERRAIN ? terrainHeightAt(cx, -cz) - TERRAIN.min : 0;
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 1 });
-  geo.rotateX(-Math.PI / 2);                         // extrusion runs along +Z: turn it upward
-  geo.translate(0, ground, 0);
-  return { geo, h, area };
-}
-
-let TERRAIN = null;         // {bbox,width,height,heights,min,max}
+/* ---------------- data ---------------- */
+let TERRAIN = null, IMAGERY = null, ROADS = [];
+let TEX_BASE = null, TEX_SAT = null, TEX_NDVI = null, HAS_IMAGERY = false;
+let cityGroup = new THREE.Group(); scene.add(cityGroup);
+let terrainMesh = null, wallMesh = null, roofMesh = null;
+let heightMult = 2;
+let FEATURES = [];
 
 function terrainHeightAt(x, z) {
-  // local metres -> fractional grid position (row 0 = north)
   if (!TERRAIN) return 0;
   const [w, s, e, n] = TERRAIN.bbox;
-  const lon = CENTER[0] + x / M_PER_DEG_LON;
-  const lat = CENTER[1] - z / M_PER_DEG_LAT;
+  const lon = CENTER[0] + x / M_LON;
+  const lat = CENTER[1] - z / M_LAT;
   const fx = (lon - w) / (e - w) * (TERRAIN.width - 1);
   const fy = (n - lat) / (n - s) * (TERRAIN.height - 1);
   if (fx < 0 || fy < 0 || fx > TERRAIN.width - 1 || fy > TERRAIN.height - 1) return TERRAIN.min;
   const x0 = Math.floor(fx), y0 = Math.floor(fy);
   const x1 = Math.min(x0 + 1, TERRAIN.width - 1), y1 = Math.min(y0 + 1, TERRAIN.height - 1);
   const tx = fx - x0, ty = fy - y0;
-  const h = (a, b) => TERRAIN.heights[b * TERRAIN.width + a];
-  return (h(x0,y0)*(1-tx) + h(x1,y0)*tx)*(1-ty) + (h(x0,y1)*(1-tx) + h(x1,y1)*tx)*ty;
+  const g = (a, b) => TERRAIN.heights[b * TERRAIN.width + a];
+  return (g(x0, y0) * (1 - tx) + g(x1, y0) * tx) * (1 - ty) + (g(x0, y1) * (1 - tx) + g(x1, y1) * tx) * ty;
 }
 
-let texture = null, ndviTexture = null, terrainMesh = null, HAS_IMAGERY = false;
-
+/* ---------------- terrain ---------------- */
+let terrainTex = null;
 function buildTerrain() {
   const [w, s, e, n] = TERRAIN.bbox;
   const W = TERRAIN.width, H = TERRAIN.height;
-  const pos = new Float32Array(W * H * 3);
-  const col = new Float32Array(W * H * 3);
+  const pos = new Float32Array(W * H * 3), uv = new Float32Array(W * H * 2);
   const idx = [];
   const base = TERRAIN.min;
   for (let j = 0; j < H; j++) {
@@ -243,287 +169,401 @@ function buildTerrain() {
       const lon = w + (e - w) * i / (W - 1);
       const lat = n - (n - s) * j / (H - 1);
       const [x, z] = toXY(lon, lat);
-      const h = TERRAIN.heights[j * W + i] - base;
       const k = (j * W + i) * 3;
-      pos[k] = x; pos[k+1] = h; pos[k+2] = -z;
-      const t = Math.min(1, (TERRAIN.heights[j * W + i] - TERRAIN.min) / Math.max(1, TERRAIN.max - TERRAIN.min));
-      col[k] = 0.085 + 0.075 * t; col[k+1] = 0.105 + 0.110 * t; col[k+2] = 0.095 + 0.070 * t;
+      pos[k] = x; pos[k + 1] = TERRAIN.heights[j * W + i] - base; pos[k + 2] = -z;
+      const u = (j * W + i) * 2;
+      uv[u] = (lon - w) / (e - w);
+      uv[u + 1] = 1 - (n - lat) / (n - s);
     }
   }
-  for (let j = 0; j < H - 1; j++) {
-    for (let i = 0; i < W - 1; i++) {
-      const a = j * W + i, b = a + 1, c = a + W, d = c + 1;
-      idx.push(a, c, b, b, c, d);
-    }
+  for (let j = 0; j < H - 1; j++) for (let i = 0; i < W - 1; i++) {
+    const a = j * W + i, b = a + 1, c = a + W, d = c + 1;
+    idx.push(a, c, b, b, c, d);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  if (IMAGERY) {
-    const [iw, is, ie, inor] = IMAGERY.bbox;
-    const uv = new Float32Array(W * H * 2);
-    for (let j = 0; j < H; j++) {
-      const lat = n - (n - s) * j / (H - 1);
-      for (let i = 0; i < W; i++) {
-        const lon = w + (e - w) * i / (W - 1);
-        const k = (j * W + i) * 2;
-        uv[k] = (lon - iw) / (ie - iw);
-        uv[k + 1] = 1 - (inor - lat) / (inor - is);
-      }
-    }
-    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const m = new THREE.MeshStandardMaterial({
-    vertexColors: !IMAGERY,
-    map: texture || null,
-    roughness: 1, metalness: 0, flatShading: false,
-  });
-  const mesh = new THREE.Mesh(g, m);
-  mesh.position.y = -1.2;
-  scene.add(mesh);
-  terrainMesh = mesh;
-  return mesh;
+  const mat = new THREE.MeshStandardMaterial({ map: terrainTex, roughness: 0.96, metalness: 0.02 });
+  terrainMesh = new THREE.Mesh(g, mat);
+  terrainMesh.position.y = -1.2;
+  terrainMesh.receiveShadow = true;
+  scene.add(terrainMesh);
 }
 
-const cityGroup = new THREE.Group();
-scene.add(cityGroup);
-let exaggeration = 2.0;
-
-let FEATURES = [];
-let CITY_STATS = null;
-
-const groups = new Map();   // area class -> geometries
-let all = [];
-
-let IMAGERY = null;
-
-Promise.all([
-  fetch('../data/terrain.json').then(r => r.ok ? r.json() : null).catch(() => null),
-  fetch('../data/imagery/imagery.json').then(r => r.ok ? r.json() : null).catch(() => null),
-  fetch('../data/basemap.json').then(r => r.ok ? r.json() : null).catch(() => null),
-]).then(([terrain, imagery, basemap]) => {
-  IMAGERY = imagery || basemap || null;
-  exaggeration = imagery ? 3 : 2;
-  if (imagery || basemap) {
-    const loader = new THREE.TextureLoader();
-    if (imagery) {
-      texture = loader.load('../data/imagery/bahir-dar-2026-12-11.jpg');
-      ndviTexture = loader.load('../data/imagery/ndvi.png');
-      if (ndviTexture) ndviTexture.colorSpace = THREE.SRGBColorSpace;
-      HAS_IMAGERY = true;
-      el('s-capture').textContent = imagery.datetime.slice(0, 10);
-    } else {
-      texture = loader.load('../data/basemap.jpg');
-      el('s-capture').textContent = 'OSM basemap';
+/* ---------------- roads ---------------- */
+function buildRoads() {
+  const seen = new Set();
+  const lines = [];
+  for (const r of ROADS) {
+    const key = r.highway + '|' + r.pts.map(p => p.map(v => v.toFixed(4)).join(',')).join(';');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    lines.push(r.pts.map(([lon, lat]) => { const [x, z] = toXY(lon, lat); return [x, -z]; }));
+  }
+  const positions = [];
+  for (const pts of lines) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      positions.push(pts[i][0], 4, pts[i][1], pts[i + 1][0], 4, pts[i + 1][1]);
     }
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = 8;
   }
-  if (terrain) {
-    TERRAIN = terrain;
-    buildTerrain();
-    ground.visible = false;
-    grid.visible = false;
-    el('s-elev').textContent = `${terrain.min.toFixed(0)}–${terrain.max.toFixed(0)} m`;
-  }
-  return fetch('../data/buildings.json')
-    .then(r => { if (!r.ok) throw new Error('no compact payload'); return r.json(); })
-    .then(d => ({
-      type: 'FeatureCollection',
-      features: d.features.map(([h, src, pts, mapped]) => ({
-        type: 'Feature',
-        geometry: { type: 'Polygon', coordinates: [pts.map(([x, y]) =>
-          [d.origin[0] + x * d.step, d.origin[1] + y * d.step])] },
-        properties: { building: 'yes', height: h, height_source: mapped ? 'osm' : 'modelled', source: d.sources[src] },
-      })),
-    }))
-    .catch(() => fetch('../data/buildings.geojson').then(r => r.json()));
-})
-  .then(gj => {
-    FEATURES = gj.features;
-    buildCity(exaggeration);
-    el('loading').classList.add('hide');
-    fitView();
-    setupExaggeration();
-    setupLayers();
-  })
-  .catch(err => {
-    el('loading').innerHTML = `<div style="color:#f56565;text-align:center;max-width:520px;line-height:1.7">
-      Could not load <code>data/buildings.geojson</code>.<br>${err.message}<br><br>
-      Run <code>python3 scripts/fetch_osm.py</code>, then serve the folder:
-      <br><code>python3 -m http.server 8000</code></div>`;
-  });
-
-// minimal geometry merge: positions + normals, indexed triangles expanded
-function mergeGeometries(geos) {
-  let total = 0;
-  for (const g of geos) total += g.attributes.position.count;
-  if (!total) return null;
-  const pos = new Float32Array(total * 3);
-  const nrm = new Float32Array(total * 3);
-  let o = 0;
-  for (const g of geos) {
-    const gi = g.index ? g.toNonIndexed() : g;
-    const p = gi.attributes.position.array;
-    const n = gi.attributes.normal ? gi.attributes.normal.array : null;
-    pos.set(p, o * 3);
-    if (n) nrm.set(n, o * 3);
-    o += gi.attributes.position.count;
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  return out;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x1d4a5c, transparent: true, opacity: 0.55 })));
+  return lines;
 }
 
+/* ---------------- skyline ---------------- */
+const HEIGHT_BANDS = [
+  { max: 6, color: '#1f3a4d' },
+  { max: 12, color: '#27485e' },
+  { max: 28, color: '#325a74' },
+  { max: 1e9, color: '#3d6c8a' },
+];
+const bandOf = h => HEIGHT_BANDS.findIndex(b => h <= b.max);
 
-const CITY_MATERIAL = new THREE.MeshStandardMaterial({
-  vertexColors: true, roughness: 0.82, metalness: 0.06, flatShading: false, side: THREE.DoubleSide,
-});
-
-function buildCity(k) {
-  // clear previous meshes
-  for (const m of all) {
-    cityGroup.remove(m);
-    m.geometry.dispose();
+function polyArea(pts) {
+  let s = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % pts.length];
+    s += x1 * z2 - x2 * z1;
   }
-  all.length = 0;
-  groups.clear();
+  return Math.abs(s) / 2;
+}
 
-  let mapped = 0, areaSum = 0, tallest = 0, kept = 0, tris = 0;
-  for (const f of FEATURES) {
-    const built = extrude(f, k);
-    if (!built) continue;
-    kept++;
-    areaSum += built.area;
-    tallest = Math.max(tallest, built.h / k);       // report the true height, not the exaggerated one
-    if (f.properties.height_source === 'osm') mapped++;
-    const cls = classOf(built.area);
-    if (!groups.has(cls)) groups.set(cls, []);
-    groups.get(cls).push(built.geo);
+function proceduralHeight(area, cx, cz, nearRoad) {
+  const r = hash01(cx * 0.001, cz * 0.001, 7);
+  let h;
+  if (area < 80) h = 3.5 + r * 3.0;
+  else if (area < 200) h = 6.0 + r * 6.0;
+  else if (area < 600) h = 12.0 + r * 16.0;
+  else if (area > 3000) h = 15.0 + r * 7.0;
+  else h = 18.0 + r * 27.0;
+  if (nearRoad) h *= 1.18;
+  return Math.min(h, 55);
+}
+
+function buildCity(features) {
+  scene.remove(cityGroup);
+  cityGroup = new THREE.Group(); scene.add(cityGroup);
+  if (wallMesh) wallMesh.geometry.dispose();
+  if (roofMesh) roofMesh.geometry.dispose();
+
+  const wallsPos = [], wallsCol = [], roofsPos = [], roofsCol = [], edgePos = [];
+  let tris = 0, kept = 0, tallest = 0;
+
+  const CELL = 60;
+  const roadCells = new Set();
+  for (const r of ROADS) {
+    if (!['primary', 'secondary', 'trunk'].includes(r.highway)) continue;
+    for (const [lon, lat] of r.pts) {
+      const [x, z] = toXY(lon, lat);
+      const gx = Math.floor(x / CELL), gz = Math.floor(z / CELL);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) roadCells.add((gx + a) + ',' + (gz + b));
+    }
   }
 
-  for (const [cls, geos] of groups) {
-    const merged = mergeGeometries(geos);
-    if (!merged) continue;
-    const count = merged.attributes.position.count;
-    const colors = new Float32Array(count * 3);
-    const c = colorFor(cls);
-    for (let i = 0; i < count; i++) { colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b; }
-    merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    const mesh = new THREE.Mesh(merged, CITY_MATERIAL);
-    mesh.userData.bucket = cls;
-    cityGroup.add(mesh);
-    all.push(mesh);
-    tris += count / 3;
+  const wallBase = new THREE.Color('#22364f');
+  const roofBase = new THREE.Color('#33507d');
+  const cyan = new THREE.Color('#00f2fe');
+
+  for (const f of features) {
+    const ring = f.geometry.coordinates[0];
+    if (!ring || ring.length < 4) continue;
+    const pts = ring.map(([lon, lat]) => { const [x, z] = toXY(lon, lat); return [x, -z]; });
+    if (pts.length > 3 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.01) pts.pop();
+    if (pts.length < 3) continue;
+    const area = polyArea(pts);
+    if (area < 4) continue;
+
+    let cx = 0, cz = 0;
+    for (const p of pts) { cx += p[0]; cz += p[1]; }
+    cx /= pts.length; cz /= pts.length;
+    const nearRoad = roadCells.has(Math.floor(cx / CELL) + ',' + Math.floor(cz / CELL));
+    const trueH = proceduralHeight(area, cx, cz, nearRoad);
+    const h = trueH * heightMult;
+    const ground = terrainHeightAt(cx, -cz) - TERRAIN.min;
+    const y0 = ground, y1 = ground + h;
+
+    const bc = bandOf(trueH);
+    const wc = wallBase.clone().lerp(new THREE.Color(HEIGHT_BANDS[bc].color), 0.5);
+    if (trueH >= 24) wc.lerp(cyan, 0.10);
+
+    for (let i = 0; i < pts.length; i++) {
+      const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % pts.length];
+      if (Math.hypot(x2 - x1, z2 - z1) < 0.15) continue;
+      wallsPos.push(x1, y0, z1, x2, y0, z2, x2, y1, z2, x1, y0, z1, x2, y1, z2, x1, y1, z1);
+      for (let k = 0; k < 6; k++) wallsCol.push(wc.r, wc.g, wc.b);
+      tris += 2;
+    }
+    const rc = roofBase.clone().lerp(new THREE.Color('#9fc4e6'), 0.16 * bc);
+    for (let i = 0; i < pts.length; i++) {
+      const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % pts.length];
+      roofsPos.push(cx, y1, cz, x1, y1, z1, x2, y1, z2);
+      for (let k = 0; k < 3; k++) roofsCol.push(rc.r, rc.g, rc.b);
+      tris += 1;
+    }
+    if (trueH >= 24) {
+      for (let i = 0; i < pts.length; i++) {
+        const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % pts.length];
+        edgePos.push(x1, y1, z1, x2, y1, z2);
+        edgePos.push(x1, y0, z1, x1, y1, z1);
+      }
+    }
+    kept++; tallest = Math.max(tallest, trueH);
   }
 
-  CITY_STATS = { kept, mapped, areaSum, tallest, tris };
-  el('s-tris').textContent = Math.round(tris).toLocaleString();
-  el('s-exag').textContent = '×' + k;
+  const wallGeo = new THREE.BufferGeometry();
+  wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(wallsPos, 3));
+  wallGeo.setAttribute('color', new THREE.Float32BufferAttribute(wallsCol, 3));
+  wallGeo.computeVertexNormals();
+  wallMesh = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.12, side: THREE.DoubleSide }));
+  wallMesh.receiveShadow = true;
+  cityGroup.add(wallMesh);
+
+  const roofGeo = new THREE.BufferGeometry();
+  roofGeo.setAttribute('position', new THREE.Float32BufferAttribute(roofsPos, 3));
+  roofGeo.setAttribute('color', new THREE.Float32BufferAttribute(roofsCol, 3));
+  roofGeo.computeVertexNormals();
+  roofMesh = new THREE.Mesh(roofGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.65, side: THREE.DoubleSide }));
+  roofMesh.castShadow = true;
+  roofMesh.receiveShadow = true;
+  cityGroup.add(roofMesh);
+
+  if (edgePos.length) {
+    const eg = new THREE.BufferGeometry();
+    eg.setAttribute('position', new THREE.Float32BufferAttribute(edgePos, 3));
+    cityGroup.add(new THREE.LineSegments(eg, new THREE.LineBasicMaterial({
+      color: 0x00f2fe, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false,
+    })));
+  }
+
   el('s-count').textContent = kept.toLocaleString();
-  el('s-mapped').textContent = `${mapped.toLocaleString()} (${Math.round(mapped / Math.max(1, kept) * 100)}%)`;
-  el('s-area').textContent = `${(areaSum / 1e6).toFixed(2)} km²`;
-  el('s-tall').textContent = `${tallest.toFixed(1)} m`;
+  el('s-tris').textContent = tris.toLocaleString();
+  el('s-tall').textContent = tallest.toFixed(1) + ' m';
+  el('s-exag').textContent = heightMult;
 }
 
-function fitView() {
-  const box = new THREE.Box3();
-  all.forEach(m => { m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox); });
-  if (box.isEmpty()) return;
-  const size = box.getSize(new THREE.Vector3());
-  const center = box.getCenter(new THREE.Vector3());
-  const radius = Math.min(Math.max(size.x, size.z) * 0.42, 1900);
-  controls.target.copy(center);
-  camera.position.set(center.x + radius * 0.30, radius * 0.72, center.z + radius * 0.95);
-  controls.update();
-}
-
-function syncExagButtons() {
-  document.querySelectorAll('#exag button').forEach(b =>
-    b.classList.toggle('on', Number(b.dataset.exag) === exaggeration));
-}
-
-function setupExaggeration() {
-  const buttons = [...document.querySelectorAll('#exag button')];
-  buttons.forEach(btn => btn.addEventListener('click', () => {
-    buttons.forEach(b => b.classList.toggle('on', b === btn));
-    exaggeration = Number(btn.dataset.exag);
-    buildCity(exaggeration);
-  }));
-  buttons.forEach(b => b.classList.toggle('on', Number(b.dataset.exag) === exaggeration));
-}
-
-function setupLayers() {
-  const buttons = [...document.querySelectorAll('#layers button')];
-  const mat = terrainMesh && terrainMesh.material;
-  if (!mat || !texture) { document.getElementById('layers').style.display = 'none'; return; }
-  if (!HAS_IMAGERY) {
-    // only the OSM basemap is available: satellite and NDVI would be blank
-    const bar = document.getElementById('layers');
-    bar.style.display = 'none';
-  }
-  buttons.forEach(btn => btn.addEventListener('click', () => {
-    buttons.forEach(b => b.classList.toggle('on', b === btn));
-    const layer = btn.dataset.layer;
-    if (layer === 'terrain') {
-      mat.map = null; mat.vertexColors = true;
-    } else {
-      mat.map = layer === 'ndvi' ? ndviTexture : texture;
-      mat.vertexColors = false;
+/* ---------------- traffic ---------------- */
+let traffic = null;
+function buildTraffic(roadLines) {
+  const segs = [];
+  for (const pts of roadLines) {
+    if (pts.length < 3) continue;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x1, z1] = pts[i], [x2, z2] = pts[i + 1];
+      const d = Math.hypot(x2 - x1, z2 - z1);
+      if (d < 1) continue;
+      segs.push({
+        x1, z1, y1: terrainHeightAt(x1, -z1) - TERRAIN.min + 3.4,
+        x2, z2, y2: terrainHeightAt(x2, -z2) - TERRAIN.min + 3.4, len: d,
+      });
     }
-    mat.needsUpdate = true;
-    const want = (layer === 'terrain') ? 2 : 3;
-    if (want !== exaggeration) {
-      exaggeration = want;
-      buildCity(exaggeration);
-      syncExagButtons();
-    }
-  }));
-  const wanted = new URLSearchParams(location.search).get('layer');
-  if (wanted) {
-    const b = buttons.find(x => x.dataset.layer === wanted);
-    if (b) b.click();
   }
+  if (!segs.length) return;
+  const N = 320;
+  const geo = new THREE.SphereGeometry(1, 8, 6);
+  geo.scale(7, 4, 15);
+  traffic = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 }), N);
+  traffic.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const color = new THREE.Color();
+  const state = [];
+  for (let i = 0; i < N; i++) {
+    state.push({ s: segs[Math.floor(Math.random() * segs.length)], t: Math.random(), speed: 5 + Math.random() * 8, dir: Math.random() < 0.5 ? 1 : -1 });
+    color.set(i % 2 ? 0xffb703 : 0x00f2fe);
+    traffic.setColorAt(i, color);
+  }
+  traffic.instanceColor.needsUpdate = true;
+  traffic.userData = { segs, state, N };
+  scene.add(traffic);
 }
 
-el('minh').addEventListener('input', e => {
-  const min = Number(e.target.value);
-  const thresholds = [0, 80, 200, 600];
-  el('minh-v').textContent = `${thresholds[min]} m²`;
-  all.forEach(m => { m.visible = m.userData.bucket >= min; });
+const dummy = new THREE.Object3D();
+function updateTraffic(dt) {
+  if (!traffic) return;
+  const { segs, state, N } = traffic.userData;
+  for (let i = 0; i < N; i++) {
+    const st = state[i];
+    st.t += st.dir * st.speed * dt / Math.max(1, st.s.len);
+    if (st.t > 1 || st.t < 0) {
+      st.s = segs[Math.floor(Math.random() * segs.length)];
+      st.t = st.t > 1 ? 0 : 1;
+    }
+    const { x1, z1, y1, x2, z2, y2 } = st.s;
+    dummy.position.set(x1 + (x2 - x1) * st.t, y1 + (y2 - y1) * st.t, z1 + (z2 - z1) * st.t);
+    dummy.rotation.y = Math.atan2(x2 - x1, z2 - z1) + (st.dir < 0 ? Math.PI : 0);
+    dummy.updateMatrix();
+    traffic.setMatrixAt(i, dummy.matrix);
+  }
+  traffic.instanceMatrix.needsUpdate = true;
+}
+
+/* ---------------- cinematic tour ---------------- */
+const tour = { active: false, t: 0, dur: 26, curve: null, look: null };
+let controlsWasEnabled = true;
+
+function buildTour() {
+  const base = TERRAIN ? TERRAIN.min : 1800;
+  const P = (lon, lat, alt) => {
+    const [x, z] = toXY(lon, lat);
+    return new THREE.Vector3(x, terrainHeightAt(x, -z) - base + alt, -z);
+  };
+  const pts = [
+    P(37.336, 11.622, 240), P(37.360, 11.612, 190), P(37.375, 11.602, 160),
+    P(37.3829, 11.5846, 150), P(37.388, 11.577, 170), P(37.400, 11.572, 190),
+    P(37.404, 11.590, 260), P(37.410, 11.612, 700),
+  ];
+  tour.curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.35);
+  tour.look = new THREE.CatmullRomCurve3(pts.slice(2), false, 'catmullrom', 0.3);
+}
+
+function startTour() {
+  if (!tour.curve) buildTour();
+  tour.active = true; tour.t = 0;
+  controlsWasEnabled = controls.enabled;
+  controls.enabled = false;
+  el('tour').textContent = '■ Stop tour'; el('tour').classList.add('on');
+}
+function stopTour() {
+  tour.active = false;
+  controls.enabled = controlsWasEnabled;
+  el('tour').textContent = '▶ Cinema tour'; el('tour').classList.remove('on');
+}
+function updateTour(dt) {
+  if (!tour.active) return;
+  tour.t += dt / tour.dur;
+  const t = Math.min(1, tour.t);
+  const e = t * t * (3 - 2 * t);
+  camera.position.copy(tour.curve.getPointAt(Math.min(1, e)));
+  camera.lookAt(tour.look.getPointAt(Math.min(1, Math.max(0, e * 0.98))));
+  if (t >= 1) stopTour();
+}
+
+/* ---------------- UI ---------------- */
+el('mult').addEventListener('input', e => {
+  heightMult = Number(e.target.value);
+  el('mult-v').textContent = heightMult + '×';
+  buildCity(FEATURES);
 });
-
 el('reset').onclick = fitView;
+el('rot').onclick = () => {
+  controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = 0.6;
+  el('rot').classList.toggle('on', controls.autoRotate);
+};
 el('topview').onclick = () => {
-  const box = new THREE.Box3();
-  all.forEach(m => { m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox); });
-  const c = box.getCenter(new THREE.Vector3());
-  const size = box.getSize(new THREE.Vector3());
-  const r = Math.max(size.x, size.z) * 0.62;
+  const box = new THREE.Box3().setFromObject(cityGroup);
+  const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
   controls.target.set(c.x, c.y, c.z);
-  camera.position.set(c.x, c.y + r * 1.9, c.z + 1);
+  camera.position.set(c.x, c.y + Math.max(size.x, size.z) * 1.5, c.z + 1);
   controls.update();
 };
-el('rot').onclick = () => { controls.autoRotate = !controls.autoRotate; controls.autoRotateSpeed = 0.55; };
+el('tour').onclick = () => tour.active ? stopTour() : startTour();
 
+function fitView() {
+  const box = new THREE.Box3().setFromObject(cityGroup);
+  if (box.isEmpty()) return;
+  const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const r = Math.min(Math.max(size.x, size.z) * 0.42, 1900);
+  controls.target.set(c.x, c.y + 40, c.z);
+  camera.position.set(c.x + r * 0.55, c.y + r * 0.8, c.z + r * 1.05);
+  controls.update();
+}
+
+addEventListener('keydown', e => {
+  if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('cinema');
+  if (e.key === 'Escape' && tour.active) stopTour();
+});
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 });
 
-const lr = document.getElementById('legend-rows');
-if (lr) {
-  lr.innerHTML = AREA_CLASSES.map(c =>
-    `<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:11.5px">
-       <span style="width:12px;height:12px;border-radius:3px;background:${c.color}"></span>${c.label}</div>`
-  ).join('');
-}
+/* ---------------- load ---------------- */
+const clock = new THREE.Clock();
 
-renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+Promise.all([
+  fetch('../data/terrain.json').then(r => r.ok ? r.json() : null).catch(() => null),
+  fetch('../data/imagery/imagery.json').then(r => r.ok ? r.json() : null).catch(() => null),
+  fetch('../data/basemap.json').then(r => r.ok ? r.json() : null).catch(() => null),
+  fetch('../data/roads.json').then(r => r.ok ? r.json() : null).catch(() => null),
+]).then(([terrain, imagery, basemap, roads]) => {
+  TERRAIN = terrain;
+  IMAGERY = imagery || basemap || null;
+  ROADS = roads ? roads.roads : [];
+
+  const loader = new THREE.TextureLoader();
+  TEX_BASE = loader.load('../data/basemap-dark.jpg');
+  TEX_BASE.colorSpace = THREE.SRGBColorSpace; TEX_BASE.anisotropy = 8;
+  terrainTex = TEX_BASE;
+
+  const forceBase = new URLSearchParams(location.search).has('base');
+  if (imagery && !forceBase) {
+    HAS_IMAGERY = true;
+    TEX_SAT = loader.load('../data/imagery/bahir-dar-2026-12-11.jpg'); TEX_SAT.colorSpace = THREE.SRGBColorSpace; TEX_SAT.anisotropy = 8;
+    TEX_NDVI = loader.load('../data/imagery/ndvi.png'); TEX_NDVI.colorSpace = THREE.SRGBColorSpace;
+    terrainTex = TEX_SAT;
+    el('s-capture').textContent = imagery.datetime.slice(0, 10);
+    el('layers').style.display = 'flex';
+  } else {
+    el('s-capture').textContent = 'dark basemap';
+  }
+
+  buildTerrain();
+  el('s-elev').textContent = `${terrain.min.toFixed(0)}–${terrain.max.toFixed(0)} m`;
+
+  return fetch('../data/buildings.json')
+    .then(r => { if (!r.ok) throw new Error('no data'); return r.json(); })
+    .then(d => ({
+      type: 'FeatureCollection',
+      features: d.features.map(([h, src, pts, mapped]) => ({
+        type: 'Feature',
+        geometry: { type: 'Polygon', coordinates: [pts.map(([x, y]) => [d.origin[0] + x * d.step, d.origin[1] + y * d.step])] },
+        properties: { height: h, height_source: mapped ? 'osm' : 'modelled', source: d.sources[src] },
+      })),
+    }));
+}).then(gj => {
+  FEATURES = gj.features;
+  buildCity(FEATURES);
+  const roadLines = buildRoads();
+  buildTraffic(roadLines);
+  buildTour();
+  el('loading').classList.add('hide');
+  fitView();
+  const params = new URLSearchParams(location.search);
+  if (params.get('cinema')) document.body.classList.add('cinema');
+  if (params.has('tour')) {
+    tour.active = true;
+    tour.t = Number(params.get('tour'));
+    updateTour(0);
+    tour.active = false;
+  }
+
+  el('legend-rows').innerHTML =
+    `<div style="margin:3px 0"><span class="sw" style="background:#1f3a4d"></span>≤ 6 m</div>
+     <div style="margin:3px 0"><span class="sw" style="background:#27485e"></span>6–12 m</div>
+     <div style="margin:3px 0"><span class="sw" style="background:#325a74"></span>12–28 m</div>
+     <div style="margin:3px 0"><span class="sw" style="background:#00f2fe"></span>14 m+ cyan edges</div>`;
+
+  el('layers').querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+    el('layers').querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
+    if (!terrainMesh) return;
+    const layer = btn.dataset.layer;
+    terrainMesh.material.map = layer === 'sat' ? TEX_SAT : layer === 'ndvi' ? TEX_NDVI : TEX_BASE;
+    terrainMesh.material.needsUpdate = true;
+  }));
+}).catch(err => {
+  el('loading').innerHTML = `<div style="color:#ff7b7b;text-align:center;line-height:1.7">Could not load the model.<br>${err.message}</div>`;
+});
+
+/* ---------------- loop ---------------- */
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (tour.active) updateTour(dt); else controls.update();
+  updateTraffic(dt);
+  renderer.render(scene, camera);
+});
 </script>
 </body>
 </html>

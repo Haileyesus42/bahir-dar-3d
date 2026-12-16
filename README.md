@@ -86,6 +86,17 @@ The red outlines are the **94,406** footprints, drawn over the capture. Google O
 
 Remaining gaps are now sparse and local — a few blocks where even Google's model has no detection, plus the industrial edge. The honest statement is: this is what three open datasets agree exists, which is far closer to the city than any one of them alone.
 
+## Dark mode, traffic and cinema
+
+The viewer is now a night-time city model:
+
+- **Procedural heights** — OSM height tags are absent, so heights come from footprint area: houses 3.5–6.5 m, compounds 6–12 m, blocks 12–28 m, halls 18–45 m (large >3,000 m² kept at 15–22 m), with a +18 % bonus within 60 m of a primary/secondary/trunk road. A deterministic hash keeps each building's height stable across reloads.
+- **Height multiplier 1–5×** in the HUD (`2×` default) — geometry is rebuilt, bases stay on the terrain.
+- **Dark materials** — walls `#142136` blended toward height bands, metallic roofs `#263b5e`, cyan edge highlights on buildings above 24 m; directional sun with a 1024² shadow map.
+- **Dark basemap** — the OSM raster is transformed to a midnight navy palette (`scripts/fetch_osm_basemap.py` + the transform in the same file); Carto dark tiles now require an API key, so no key-dependent tiles are used.
+- **Traffic** — 320 instanced light capsules (cyan/amber) follow the 299 main road polylines extracted from the cached OSM tiles by `scripts/extract_roads.py`.
+- **Cinema mode** — `H` hides every panel; *Cinema tour* flies a 26-second spline from Lake Tana's shore past Bahir Dar Stadium and down Haile Selassie Road, ending high above the east.
+
 ## Status and limits
 
 | | |
