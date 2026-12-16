@@ -32,6 +32,16 @@
   #loading div{font-family:var(--mono);font-size:11.5px;color:var(--accent);letter-spacing:.12em}
   body.cinema #hud, body.cinema #controls, body.cinema #legend, body.cinema #credit{opacity:0;pointer-events:none}
   body.cinema #hud{transform:translateY(-8px)}
+  #labels{position:fixed;inset:0;pointer-events:none;z-index:2}
+  .lbl{color:#cfe0f2;font:600 12px/1.2 system-ui;letter-spacing:.06em;text-transform:uppercase;
+       text-shadow:0 1px 8px rgba(0,0,0,.9);white-space:nowrap;transform:translate(-50%,-50%)}
+  .lbl::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:#00f2fe;
+       margin-right:7px;vertical-align:1px;box-shadow:0 0 10px #00f2fe}
+  #title{position:fixed;left:38px;bottom:215px;z-index:3;transition:opacity .4s, transform .4s}
+  #title b{display:block;font-size:44px;letter-spacing:-.02em;font-weight:800;color:#fff;text-shadow:0 6px 40px rgba(0,0,0,.65)}
+  #title span{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#ffb37a;margin-top:6px}
+  body.cinema #title{left:6vw;bottom:8vh;transform:scale(1.25);transform-origin:left bottom}
+  @media(max-width:720px){#title{left:20px;bottom:150px}#title b{font-size:30px}}
   @media(max-width:720px){#hud{left:10px;top:10px;right:10px;max-width:none}#controls{width:auto;right:10px;left:10px;bottom:10px}#legend{display:none}#credit{display:none}}
 </style>
 </head>
@@ -71,6 +81,7 @@
   <div style="margin-bottom:6px">Height</div>
   <div id="legend-rows"></div>
 </div>
+<div id="title"><b>BAHIR DAR</b><span>Ethiopia · Lake Tana</span></div>
 <div id="credit">Footprints © OSM · Microsoft · Google · basemap OSM (ODbL) · terrain Copernicus DEM</div>
 
 <script type="importmap">
@@ -83,6 +94,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
 const CENTER = [37.3908, 11.5936];
 const M_LAT = 110540, M_LON = 111320 * Math.cos(CENTER[1] * Math.PI / 180);
@@ -93,14 +105,30 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.4;
+renderer.toneMappingExposure = 1.15;
 renderer.shadowMap.enabled = !new URLSearchParams(location.search).has('noshadow');
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 el('scene').appendChild(renderer.domElement);
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(innerWidth, innerHeight);
+labelRenderer.domElement.id = 'labels';
+document.body.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#050a14');
-scene.fog = new THREE.FogExp2('#050a14', 0.00035);
+{
+  const c = document.createElement('canvas'); c.width = 2; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.00, '#070b16');
+  g.addColorStop(0.45, '#131a30');
+  g.addColorStop(0.70, '#2b2542');
+  g.addColorStop(0.86, '#5b3350');
+  g.addColorStop(1.00, '#c06a45');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 2, 256);
+  const sky = new THREE.CanvasTexture(c); sky.colorSpace = THREE.SRGBColorSpace;
+  scene.background = sky;
+}
+scene.fog = new THREE.FogExp2('#1a1f33', 0.00028);
 
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 30000);
 camera.position.set(900, 780, 1300);
@@ -111,9 +139,9 @@ controls.maxPolarAngle = Math.PI / 2.05;
 controls.minDistance = 60;
 controls.maxDistance = 9000;
 
-scene.add(new THREE.HemisphereLight(0x9fc4e8, 0x0a1018, 1.35));
-const sun = new THREE.DirectionalLight(0xffd9a0, 3.8);
-sun.position.set(-1800, 1500, 1200);
+scene.add(new THREE.HemisphereLight(0x8f9ec7, 0x241b18, 1.15));
+const sun = new THREE.DirectionalLight(0xff9d63, 3.4);
+sun.position.set(-2600, 620, 1500);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.left = -2600; sun.shadow.camera.right = 2600;
@@ -122,7 +150,7 @@ sun.shadow.camera.near = 200; sun.shadow.camera.far = 6500;
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 1.2;
 scene.add(sun);
-const rim = new THREE.DirectionalLight(0x4d8fd6, 1.0);
+const rim = new THREE.DirectionalLight(0x4a6fb5, 0.9);
 rim.position.set(1500, 700, -1200);
 scene.add(rim);
 
@@ -214,6 +242,36 @@ function buildRoads() {
   return lines;
 }
 
+/* ---------------- facade textures ---------------- */
+function windowTextures() {
+  const N = 128, cols = 4, rows = 4;
+  const albedo = document.createElement('canvas'); albedo.width = albedo.height = N;
+  const glow = document.createElement('canvas'); glow.width = glow.height = N;
+  const a = albedo.getContext('2d'), g = glow.getContext('2d');
+  a.fillStyle = '#16202f'; a.fillRect(0, 0, N, N);
+  g.fillStyle = '#000'; g.fillRect(0, 0, N, N);
+  const cw = N / cols, ch = N / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * cw + 3, y = r * ch + 3, w = cw - 6, h = ch - 7;
+      a.fillStyle = '#0b1524'; a.fillRect(x, y, w, h);
+      const lit = Math.random() < 0.34;
+      if (lit) {
+        const warm = ['#ffd9a0', '#ffc27a', '#ffe7c2'][Math.floor(Math.random() * 3)];
+        g.fillStyle = warm; g.fillRect(x, y, w, h);
+      }
+    }
+  }
+  const mk = (canvas, srgb) => {
+    const t = new THREE.CanvasTexture(canvas);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    return t;
+  };
+  return { map: mk(albedo, true), emissiveMap: mk(glow, true) };
+}
+
 /* ---------------- skyline ---------------- */
 const HEIGHT_BANDS = [
   { max: 6, color: '#1f3a4d' },
@@ -250,7 +308,7 @@ function buildCity(features) {
   if (wallMesh) wallMesh.geometry.dispose();
   if (roofMesh) roofMesh.geometry.dispose();
 
-  const wallsPos = [], wallsCol = [], roofsPos = [], roofsCol = [], edgePos = [];
+  const wallsPos = [], wallsCol = [], wallsUv = [], roofsPos = [], roofsCol = [], edgePos = [];
   let tris = 0, kept = 0, tallest = 0;
 
   const CELL = 60;
@@ -290,10 +348,16 @@ function buildCity(features) {
     const wc = wallBase.clone().lerp(new THREE.Color(HEIGHT_BANDS[bc].color), 0.5);
     if (trueH >= 24) wc.lerp(cyan, 0.10);
 
+    let acc = 0;
+    const MOD = 3.6;
     for (let i = 0; i < pts.length; i++) {
       const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % pts.length];
-      if (Math.hypot(x2 - x1, z2 - z1) < 0.15) continue;
+      const edge = Math.hypot(x2 - x1, z2 - z1);
+      if (edge < 0.15) continue;
       wallsPos.push(x1, y0, z1, x2, y0, z2, x2, y1, z2, x1, y0, z1, x2, y1, z2, x1, y1, z1);
+      const u0 = acc / MOD, u1 = (acc + edge) / MOD, v1 = h / MOD;
+      wallsUv.push(u0, 0, u1, 0, u1, v1, u0, 0, u1, v1, u0, v1);
+      acc += edge;
       for (let k = 0; k < 6; k++) wallsCol.push(wc.r, wc.g, wc.b);
       tris += 2;
     }
@@ -317,8 +381,13 @@ function buildCity(features) {
   const wallGeo = new THREE.BufferGeometry();
   wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(wallsPos, 3));
   wallGeo.setAttribute('color', new THREE.Float32BufferAttribute(wallsCol, 3));
+  wallGeo.setAttribute('uv', new THREE.Float32BufferAttribute(wallsUv, 2));
   wallGeo.computeVertexNormals();
-  wallMesh = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.12, side: THREE.DoubleSide }));
+  const wt = windowTextures();
+  wallMesh = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({
+    vertexColors: true, map: wt.map, emissiveMap: wt.emissiveMap, emissive: 0xffffff,
+    emissiveIntensity: 0.9, roughness: 0.85, metalness: 0.12, side: THREE.DoubleSide,
+  }));
   wallMesh.receiveShadow = true;
   cityGroup.add(wallMesh);
 
@@ -478,7 +547,25 @@ addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  labelRenderer.setSize(innerWidth, innerHeight);
 });
+
+function addLabel(lon, lat, text, yOff = 80) {
+  const [x, z] = toXY(lon, lat);
+  const div = document.createElement('div');
+  div.className = 'lbl';
+  div.textContent = text;
+  const obj = new CSS2DObject(div);
+  obj.position.set(x, terrainHeightAt(x, -z) - TERRAIN.min + yOff, -z);
+  scene.add(obj);
+}
+function addLabels() {
+  addLabel(37.352, 11.620, 'Lake Tana', 40);
+  addLabel(37.3829, 11.5846, 'Bahir Dar Stadium', 70);
+  addLabel(37.3995, 11.5900, 'Haile Selassie Rd', 50);
+  addLabel(37.4165, 11.6000, 'Blue Nile Outlet', 40);
+  addLabel(37.3860, 11.6000, 'Bahir Dar', 120);
+}
 
 /* ---------------- load ---------------- */
 const clock = new THREE.Clock();
@@ -494,7 +581,7 @@ Promise.all([
   ROADS = roads ? roads.roads : [];
 
   const loader = new THREE.TextureLoader();
-  TEX_BASE = loader.load('../data/basemap-dark.jpg');
+  TEX_BASE = loader.load('../data/basemap-dusk.jpg');
   TEX_BASE.colorSpace = THREE.SRGBColorSpace; TEX_BASE.anisotropy = 8;
   terrainTex = TEX_BASE;
 
@@ -507,7 +594,7 @@ Promise.all([
     el('s-capture').textContent = imagery.datetime.slice(0, 10);
     el('layers').style.display = 'flex';
   } else {
-    el('s-capture').textContent = 'dark basemap';
+    el('s-capture').textContent = 'dusk basemap';
   }
 
   buildTerrain();
@@ -529,6 +616,7 @@ Promise.all([
   const roadLines = buildRoads();
   buildTraffic(roadLines);
   buildTour();
+  addLabels();
   el('loading').classList.add('hide');
   fitView();
   const params = new URLSearchParams(location.search);
@@ -563,6 +651,7 @@ renderer.setAnimationLoop(() => {
   if (tour.active) updateTour(dt); else controls.update();
   updateTraffic(dt);
   renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
 });
 </script>
 </body>
